@@ -104,6 +104,13 @@ type DeleteJobPlanningResponse {
   message: String
 }
 
+type CheckJobPlanningStatusOperationResponse {
+  success: Boolean!
+  message: String
+  # number of job plannings whose statusOperation was changed
+  updatedCount: Int
+}
+
 type Query {
   allJobPlannings(
     filter: JobPlanningFilter
@@ -145,6 +152,10 @@ type Mutation {
 
   deleteJobPlanning(id: String!): DeleteJobPlanningResponse
   deleteJobPlannings(ids: [String!]!): DeleteJobPlanningResponse
+
+  # Sets statusOperation OnProgress on the job plannings (Draft / Pending / unset) that
+  # are used in a cash request that is not a draft
+  checkJobPlanningStatusOperation: CheckJobPlanningStatusOperationResponse
 }
 
 type JobPlanningSubscriptionPayload {
