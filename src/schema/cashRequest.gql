@@ -166,6 +166,8 @@ input CashRequestFilter {
   cashType: bondTypeEnum
   isDraft: Boolean
   statusOperation: statusOperationKasbonEnum
+  statusOperation_in: [statusOperationKasbonEnum]
+  statusOperation_nin: [statusOperationKasbonEnum]
   search: String
   requestDate_gte: Date
   requestDate_lte: Date
