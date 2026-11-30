@@ -49,7 +49,17 @@ async function buildAccessFilter(mongo, accountId, userId) {
 // Base mongo filter for allCashRequests / _allCashRequestsMeta (without search).
 // userId + accountId together → cash requests of that account the user created or
 // approves; either one alone keeps the plain field filter.
+// usedInSettlement: true → only / false → none of the cash requests used in a cash
+// request settlement that is not a draft (see getSettledCashRequestIds).
 async function buildCashRequestFilters(mongo, filter) {
+  const { usedInSettlement, ...rest } = filter || {}
+  const base = await buildBaseCashRequestFilters(mongo, rest)
+  if (typeof usedInSettlement !== 'boolean') return base
+  const settledIds = await getSettledCashRequestIds(mongo)
+  return { $and: [base, { _id: usedInSettlement ? { $in: settledIds } : { $nin: settledIds } }] }
+}
+
+async function buildBaseCashRequestFilters(mongo, filter) {
   const { search, userId, accountId, ...restFilter } = filter || {}
   if (userId && accountId) {
     return { $and: [buildMongoFilters(restFilter) || {}, await buildAccessFilter(mongo, accountId, userId)] }
@@ -59,6 +69,24 @@ async function buildCashRequestFilters(mongo, filter) {
     ...(userId ? { userId } : {}),
     ...(accountId ? { accountId } : {}),
   }) || {}
+}
+
+// Ids (ObjectId and string form, as _id may be either) of the cash requests used in a
+// cash request settlement that is not deleted and not a draft (isDraft not true);
+// a draft settlement does not count as using its cash request
+async function getSettledCashRequestIds(mongo) {
+  const cashRequestIds = await mongo.CashRequestSettlement.distinct('cashRequestId', {
+    deletedAt: null,
+    isDraft: { $ne: true },
+  })
+  const ids = []
+  ;(cashRequestIds || []).forEach(id => {
+    if (!id) return
+    const value = String(id)
+    ids.push(value)
+    if (ObjectId.isValid(value)) ids.push(ObjectId(value))
+  })
+  return ids
 }
 
 // Legacy line (cash request part only). Settlement data lives in the Settlement collection.

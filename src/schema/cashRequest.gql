@@ -168,6 +168,9 @@ input CashRequestFilter {
   statusOperation: statusOperationKasbonEnum
   statusOperation_in: [statusOperationKasbonEnum]
   statusOperation_nin: [statusOperationKasbonEnum]
+  # true: only / false: none of the cash requests used in a cash request settlement
+  # that is not a draft (a draft settlement does not count)
+  usedInSettlement: Boolean
   search: String
   requestDate_gte: Date
   requestDate_lte: Date
