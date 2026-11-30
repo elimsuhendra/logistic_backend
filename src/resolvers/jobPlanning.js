@@ -9,15 +9,15 @@ import { mongoCreate, mongoUpdate, mongoDelete, mongoMultiDelete } from 'utils/c
 import { sanitizeRegex } from 'utils/common'
 import _ from "lodash"
 
-// Job plannings referenced by cash requests that are not a draft (statusOperation set and
-// not Draft, isDraft not true): the jobPlanningId / jobPlanningNo of every row of
+// Job plannings referenced by cash requests that are not a draft or cancelled (statusOperation set,
+// not Draft or Cancel, isDraft not true): the jobPlanningId / jobPlanningNo of every row of
 // cashRequestDetails, jobs and the legacy destinations, plus the top-level jobPlanningId.
 // A jobPlanningId may hold an ObjectId (as ObjectId or string) or a Job Planning No.
 async function getJobPlanningRefsInCashRequests(mongo) {
   const cashRequests = await mongo.CashRequest.find({
     deletedAt: null,
     isDraft: { $ne: true },
-    statusOperation: { $nin: ['Draft', null] },
+    statusOperation: { $nin: ['Draft', 'Cancel', null] },
   }).project({
     jobPlanningId: 1,
     'cashRequestDetails.jobPlanningId': 1,
@@ -302,8 +302,8 @@ export default {
         message: "User is not authorized."
       }
     }),
-    // Check and Fix Status Operation: a job planning used in a cash request that is not a
-    // draft becomes OnProgress. Only Draft / Pending / unset job plannings are changed;
+    // Check and Fix Status Operation: a job planning used in a cash request that is not a draft or
+    // cancelled becomes OnProgress. Only Draft / Pending / unset job plannings are changed;
     // OnProgress and later statuses (Invoicing, Finished) and Cancel are kept. updatedAt is kept.
     checkJobPlanningStatusOperation: requiresAuth.createResolver(async (parent, args, context) => {
       await checkPermissions(checkUserAuth)({ context })
