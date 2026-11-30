@@ -9,6 +9,47 @@ import { mongoCreate, mongoUpdate, mongoDelete, mongoMultiDelete } from 'utils/c
 import { sanitizeRegex } from 'utils/common'
 import _ from "lodash"
 
+// Job plannings referenced by cash requests that are not a draft or cancelled (statusOperation set,
+// not Draft or Cancel, isDraft not true): the jobPlanningId / jobPlanningNo of every row of
+// cashRequestDetails, jobs and the legacy destinations, plus the top-level jobPlanningId.
+// A jobPlanningId may hold an ObjectId (as ObjectId or string) or a Job Planning No.
+async function getJobPlanningRefsInCashRequests(mongo) {
+  const cashRequests = await mongo.CashRequest.find({
+    deletedAt: null,
+    isDraft: { $ne: true },
+    statusOperation: { $nin: ['Draft', 'Cancel', null] },
+  }).project({
+    jobPlanningId: 1,
+    'cashRequestDetails.jobPlanningId': 1,
+    'cashRequestDetails.jobPlanningNo': 1,
+    'jobs.jobPlanningId': 1,
+    'destinations.jobPlanningId': 1,
+  }).toArray()
+
+  const ids = new Set()
+  const nos = new Set()
+  const addRef = ref => {
+    if (!ref) return
+    const value = String(ref).trim()
+    if (!value) return
+    if (ObjectId.isValid(value)) ids.add(value)
+    else nos.add(value)
+  }
+  const rows = list => (Array.isArray(list) ? list.filter(r => r && typeof r === 'object') : [])
+
+  ;(cashRequests || []).forEach(cr => {
+    addRef(cr.jobPlanningId)
+    rows(cr.cashRequestDetails).forEach(d => {
+      addRef(d.jobPlanningId)
+      if (d.jobPlanningNo) nos.add(String(d.jobPlanningNo).trim())
+    })
+    rows(cr.jobs).forEach(j => addRef(j.jobPlanningId))
+    rows(cr.destinations).forEach(d => addRef(d.jobPlanningId))
+  })
+
+  return { ids: Array.from(ids), nos: Array.from(nos) }
+}
+
 export default {
   JobPlanning: {
     id: parent => parent._id || parent.id,
@@ -259,6 +300,43 @@ export default {
       return {
         success: false,
         message: "User is not authorized."
+      }
+    }),
+    // Check and Fix Status Operation: a job planning used in a cash request that is not a draft or
+    // cancelled becomes OnProgress. Only Draft / Pending / unset job plannings are changed;
+    // OnProgress and later statuses (Invoicing, Finished) and Cancel are kept. updatedAt is kept.
+    checkJobPlanningStatusOperation: requiresAuth.createResolver(async (parent, args, context) => {
+      await checkPermissions(checkUserAuth)({ context })
+      const { mongo, user } = context
+      const currentUser = await mongo.User.findOne({ _id: ObjectId(user._id), deletedAt: null })
+      if (!currentUser) {
+        return { success: false, message: "User is not authorized.", updatedCount: 0 }
+      }
+
+      const { ids, nos } = await getJobPlanningRefsInCashRequests(mongo)
+      const refs = [
+        ...(ids.length > 0 ? [{ _id: { $in: ids.map(id => ObjectId(id)) } }, { _id: { $in: ids } }] : []),
+        ...(nos.length > 0 ? [{ jobPlanningNo: { $in: nos } }] : []),
+      ]
+      if (refs.length === 0) {
+        return { success: true, message: "No job planning is used in a cash request.", updatedCount: 0 }
+      }
+
+      const res = await mongo.JobPlanning.updateMany(
+        {
+          deletedAt: null,
+          statusOperation: { $in: ['Draft', 'Pending', null] },
+          $or: refs,
+        },
+        { $set: { statusOperation: 'OnProgress' } }
+      )
+      const updatedCount =
+        (res && (res.modifiedCount !== undefined ? res.modifiedCount : res.result && res.result.nModified)) || 0
+
+      return {
+        success: true,
+        message: `${updatedCount} job planning(s) status operation set to OnProgress.`,
+        updatedCount,
       }
     }),
   }
