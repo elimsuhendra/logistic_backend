@@ -55,6 +55,8 @@ enum StatusOperationEnum {
   Pending
   Cancel
   OnProgress
+  Invoicing
+  Finished
 }
 
 enum JobPlanningOrder {
