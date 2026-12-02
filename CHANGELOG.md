@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.3.14] - 2026-12-02 - Job Planning Status, Approval Status and Settlement Finish
+
+### Added
+
+- **Approval Status**: Cash requests and cash request settlements have an `approvalStatus`, the current status of their approval process, worked out from their active approvals in approval order: blank (no approvals, or none decided yet), Pending, Revision, Rejected, or Approved (every approver decided and the last one chose Approved).
+- **Approval Updated At**: Cash requests and cash request settlements have an `approvalUpdatedAt`, the last time any of their active approvals was updated (blank when none was).
+- **Check Job Planning Status Operation**: Added `checkJobPlanningStatusOperation`. It sets job plannings that are Draft, Pending or have no status to On Progress when they are used in a cash request that is not a draft and not cancelled. Job plannings that are already On Progress, Invoicing, Finished or Cancel are not changed. The result says how many were updated.
+- **Job Planning Statuses**: Job planning Status Operation can also be Invoicing or Finished.
+- **Customer City Code on Job Planning**: Job plannings store a `consumerCityCode`, which can be saved and used as a filter.
+- **Unit Measurement Qty on Destinations**: Each job planning destination stores a `unitMeasurementQty` (for example unit, pallet, box or colly).
+- **Cash Request Filters**: Cash requests can be filtered by several Status Operation values at once (`statusOperation_in`, `statusOperation_nin`), and by `usedInSettlement`: false leaves out cash requests already used in a cash request settlement that is not a draft and not removed, true keeps only those.
+- **Approve Status**: The approval status Approve can be saved through the API.
+
+### Changed
+
+- **Only Draft Job Plannings Can Be Edited**: `updateJobPlanning` refuses to change a job planning whose Status Operation is anything other than Draft (job plannings without a status still count as Draft), and says why. It also says when the job planning is not found.
+- **Settlement Approved Finishes the Cash Request**: `updateStatusOperation` sets a cash request to Finish when its cash request settlement (not removed) has approval status Approved. It also accepts an optional `statusOperation` to set the given cash requests to that status directly. Otherwise the Due 3 Days / Due 5 Days rule works as before, and now requires the cash request's approval status to be Approved (the last approver approved).
+- **Approval Attempt No Longer Set**: Saving approvals no longer sets or increases the attempt number. Attempt numbers already saved can still be read.
+- **Destination Size Measurement Field Renamed**: The misspelled destination field `sizeMeasurment` is replaced by `unitMeasurementQty`. Clients must ask for and send `unitMeasurementQty`; older saved values are still shown through `sizeMeasurement`.
+- **Last Approval Status Replaced**: `lastApprovalStatus` is removed from cash requests and cash request settlements. Clients must use `approvalStatus`.
+
+### Fixed
+
+- **Deployment**: Added `railpack.json` so Railway builds the API as a Node.js app, and set the Node.js version to 20.
+
+
+
 ## [1.3.13] - 2026-11-25 - Status Operation Check and Approval Turns
 
 ### Added

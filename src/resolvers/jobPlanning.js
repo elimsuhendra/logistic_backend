@@ -79,7 +79,7 @@ export default {
             qty: null,
             size: null,
             sizeMeasurement: '',
-            sizeMeasurment: '',
+            unitMeasurementQty: '',
             vehicleId: null,
             driverId: null,
             policeNo: '',
@@ -91,7 +91,7 @@ export default {
           qty: (item && item.qty) ? parseInt(item.qty, 10) : null,
           size: (item && item.size) ? parseFloat(item.size) : null,
           sizeMeasurement: (item && (item.sizeMeasurement || item.sizeMeasurment)) || '',
-          sizeMeasurment: (item && (item.sizeMeasurment || item.sizeMeasurement)) || '',
+          unitMeasurementQty: (item && item.unitMeasurementQty) || '',
           vehicleId: (item && item.vehicleId) || null,
           driverId: (item && item.driverId) || null,
           policeNo: (item && item.policeNo) || '',
@@ -242,6 +242,17 @@ export default {
       const currentUser = await mongo.User.findOne({ _id: ObjectId(user._id), deletedAt: null })
 
       if (!!currentUser) {
+        const existing = await mongo.JobPlanning.findOne({ _id: ObjectId(id), deletedAt: null })
+        if (!existing) {
+          return { success: false, message: "Job planning not found." }
+        }
+        // Only Draft job plannings (or legacy ones without a status) can be edited
+        if (existing.statusOperation && existing.statusOperation !== 'Draft') {
+          return {
+            success: false,
+            message: `Job planning with status ${existing.statusOperation} cannot be edited. Only Draft can be edited.`,
+          }
+        }
         if (id) {
           input.id = id
         }
