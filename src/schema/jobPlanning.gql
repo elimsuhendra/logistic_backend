@@ -11,6 +11,7 @@ type JobPlanning {
   destination: String
   destinations: [destinationObject]
   reffNo: String
+  consumerCityCode: String
   isDraft: Boolean
   statusOperation: StatusOperationEnum
   createdAt: Date
@@ -27,7 +28,7 @@ type destinationObject {
   qty: Int
   size: Float
   sizeMeasurement: String
-  sizeMeasurment: String
+  unitMeasurementQty: String
   vehicleId: String
   driverId: String
   policeNo: String
@@ -43,7 +44,7 @@ input destinationObjectInput {
   qty: Int
   size: Float
   sizeMeasurement: String
-  sizeMeasurment: String
+  unitMeasurementQty: String
   vehicleId: String
   driverId: String
   policeNo: String
@@ -80,6 +81,7 @@ input JobPlanningFilter {
   carType: String
   sizeMeasurement: String
   reffNo: String
+  consumerCityCode: String
   isDraft: Boolean
   statusOperation: StatusOperationEnum
   statusOperation_in: [StatusOperationEnum]
@@ -137,6 +139,7 @@ input JobPlanningInput {
     destination: String
     destinations: [destinationObjectInput]
     reffNo: String
+    consumerCityCode: String
     isDraft: Boolean
     statusOperation: StatusOperationEnum
     statusOperasional: StatusOperationEnum
