@@ -1,11 +1,12 @@
 # Notification: one document per recipient, stored in the notifications collection.
-# Created by the server only (utils/notification notify), e.g. when it is an approver's
-# turn, an approval is decided, or a cash request becomes Due / Finish.
+# Created by the server (utils/notification notify), e.g. when it is an approver's
+# turn, an approval is decided, or a cash request becomes Due / Finish, or by a user
+# on the Notifications page (createNotification, type GENERAL).
 type Notification {
   id: String!
   accountId: String
   recipientId: String      # user who receives the notification
-  creatorId: String        # user whose action caused it (null for system jobs)
+  creatorId: String        # user whose action caused it / who sent it (null for system jobs)
   type: NotificationTypeEnum
   title: String
   message: String
@@ -21,6 +22,7 @@ type Notification {
 
   # relations
   creator: User
+  recipient: User
 }
 
 enum NotificationTypeEnum {
@@ -30,6 +32,14 @@ enum NotificationTypeEnum {
   APPROVAL_REVISION
   CASH_REQUEST_DUE
   CASH_REQUEST_FINISHED
+  GENERAL          # created by a user on the Notifications page
+}
+
+# Which of the logged-in user's notifications to list
+enum NotificationScopeEnum {
+  RECEIVED         # recipientId = the user (default)
+  SENT             # creatorId = the user
+  ALL              # received or sent
 }
 
 enum NotificationOrder {
@@ -37,8 +47,12 @@ enum NotificationOrder {
   createdAt_ASC
 }
 
-# Always limited to the logged-in user's notifications (recipientId = the user)
+# Always limited to the logged-in user's notifications: received (recipientId = the
+# user) and / or sent (creatorId = the user), see scope
 input NotificationFilter {
+  scope: NotificationScopeEnum
+  search: String           # title, message or record number
+  recipientId: String
   type: NotificationTypeEnum
   type_in: [NotificationTypeEnum]
   objectType: String
@@ -63,10 +77,27 @@ type User {
   badge: Badge
 }
 
+# createNotification: one notification per recipient. updateNotification: the sender
+# (creatorId) may change type, title, message, url and the record; the recipient may
+# change isRead. recipientIds is only used when creating.
+input NotificationInput {
+  recipientIds: [String]
+  type: NotificationTypeEnum
+  title: String
+  message: String
+  url: String
+  objectType: String
+  objectId: String
+  objectNo: String
+  isRead: Boolean
+}
+
 type NotificationResponse {
   success: Boolean!
   message: String
   updatedCount: Int
+  notification: Notification
+  notifications: [Notification]
 }
 
 type Query {
@@ -77,16 +108,18 @@ type Query {
     orderBy: NotificationOrder
   ): [Notification]
   _allNotificationsMeta(filter: NotificationFilter): ObjectMeta
-  getNotification(id: String!): Notification
+  getNotification(id: String!): Notification     # received or sent by the user
   # the logged-in user's badge (id is accepted for the dashboard but not needed)
   getBadge(id: String): Badge
 }
 
 type Mutation {
+  createNotification(input: NotificationInput!): NotificationResponse
+  updateNotification(id: String!, input: NotificationInput!): NotificationResponse
   markNotificationsRead(ids: [String!]!): NotificationResponse
   markNotificationsUnread(ids: [String!]!): NotificationResponse
   markAllNotificationsRead: NotificationResponse
-  deleteNotifications(ids: [String!]!): NotificationResponse
+  deleteNotifications(ids: [String!]!): NotificationResponse   # received or sent by the user
 }
 
 type NotificationSubscriptionPayload {
@@ -100,7 +133,7 @@ type BadgeSubscriptionPayload {
   receiverIds: [String]
 }
 
-# Both only send the logged-in user's own notifications / badge
+# Both only send the logged-in user's own notifications (received or sent) / badge
 type Subscription {
   Notification(filter: SubscriptionFilter): NotificationSubscriptionPayload
   Badge(filter: SubscriptionFilter, dataFilter: BadgeFilter): BadgeSubscriptionPayload

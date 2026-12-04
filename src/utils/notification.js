@@ -15,6 +15,7 @@ export const NOTIFICATION_TYPES = {
   APPROVAL_REVISION: 'APPROVAL_REVISION',         // an approver sent it back → creator
   CASH_REQUEST_DUE: 'CASH_REQUEST_DUE',           // Due 3 Days / Due 5 Days → creator
   CASH_REQUEST_FINISHED: 'CASH_REQUEST_FINISHED', // settlement approved → creator
+  GENERAL: 'GENERAL',                             // sent by a user from the Notifications page
 }
 
 const topic = name => `${process.env.APP_NAME}-${process.env.APP_ENV}-${name}`
