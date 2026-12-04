@@ -1,0 +1,107 @@
+# Notification: one document per recipient, stored in the notifications collection.
+# Created by the server only (utils/notification notify), e.g. when it is an approver's
+# turn, an approval is decided, or a cash request becomes Due / Finish.
+type Notification {
+  id: String!
+  accountId: String
+  recipientId: String      # user who receives the notification
+  creatorId: String        # user whose action caused it (null for system jobs)
+  type: NotificationTypeEnum
+  title: String
+  message: String
+  objectType: String       # collection of the record, e.g. CashRequest, CashRequestSettlement
+  objectId: String         # id of the record
+  objectNo: String         # number of the record, e.g. the Cash Request No.
+  url: String              # dashboard route of the record
+  payload: JSON
+  isRead: Boolean
+  readAt: Date
+  createdAt: Date
+  updatedAt: Date
+
+  # relations
+  creator: User
+}
+
+enum NotificationTypeEnum {
+  APPROVAL_TURN
+  APPROVAL_APPROVED
+  APPROVAL_REJECTED
+  APPROVAL_REVISION
+  CASH_REQUEST_DUE
+  CASH_REQUEST_FINISHED
+}
+
+enum NotificationOrder {
+  createdAt_DESC
+  createdAt_ASC
+}
+
+# Always limited to the logged-in user's notifications (recipientId = the user)
+input NotificationFilter {
+  type: NotificationTypeEnum
+  type_in: [NotificationTypeEnum]
+  objectType: String
+  objectId: String
+  isRead: Boolean
+  createdAt_gte: Date
+  createdAt_lte: Date
+}
+
+# Badge: cached unread notification count of a user (badges collection)
+type Badge {
+  id: String!
+  userId: String
+  unreadNotificationCount: Int
+}
+
+input BadgeFilter {
+  userId: String
+}
+
+type User {
+  badge: Badge
+}
+
+type NotificationResponse {
+  success: Boolean!
+  message: String
+  updatedCount: Int
+}
+
+type Query {
+  allNotifications(
+    filter: NotificationFilter
+    first: Int
+    skip: Int
+    orderBy: NotificationOrder
+  ): [Notification]
+  _allNotificationsMeta(filter: NotificationFilter): ObjectMeta
+  getNotification(id: String!): Notification
+  # the logged-in user's badge (id is accepted for the dashboard but not needed)
+  getBadge(id: String): Badge
+}
+
+type Mutation {
+  markNotificationsRead(ids: [String!]!): NotificationResponse
+  markNotificationsUnread(ids: [String!]!): NotificationResponse
+  markAllNotificationsRead: NotificationResponse
+  deleteNotifications(ids: [String!]!): NotificationResponse
+}
+
+type NotificationSubscriptionPayload {
+  mutation: _ModelMutationType!
+  node: Notification
+}
+
+type BadgeSubscriptionPayload {
+  mutation: _ModelMutationType!
+  node: Badge
+  receiverIds: [String]
+}
+
+# Both only send the logged-in user's own notifications / badge
+type Subscription {
+  Notification(filter: SubscriptionFilter): NotificationSubscriptionPayload
+  Badge(filter: SubscriptionFilter, dataFilter: BadgeFilter): BadgeSubscriptionPayload
+}

@@ -92,7 +92,9 @@ export default async () => {
       Menu: db.collection("menus"),
       Role: db.collection("roles"),
       Employee: db.collection("employee"),
-      Approval: db.collection("approvals")
+      Approval: db.collection("approvals"),
+      Notification: db.collection("notifications"),
+      Badge: db.collection("badges")
     },
     db,
   }

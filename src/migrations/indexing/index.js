@@ -31,6 +31,29 @@ const runIndexing = async () => {
       )
       console.log("Init create index jobOrder done.")
 
+      console.log("Init create index notification.")
+      await mongo.Notification.createIndex(
+        { recipientId: 1, isRead: 1, createdAt: -1 },
+        { name: "notification-recipient-isRead-createdAt-index" }
+      )
+      await mongo.Notification.createIndex(
+        { recipientId: 1, createdAt: -1 },
+        { name: "notification-recipient-createdAt-index" }
+      )
+      await mongo.Notification.createIndex(
+        { objectType: 1, objectId: 1 },
+        { name: "notification-object-index" }
+      )
+      await mongo.Notification.createIndex(
+        { recipientId: 1, dedupeKey: 1 },
+        { name: "notification-recipient-dedupeKey-index", unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } }
+      )
+      await mongo.Badge.createIndex(
+        { userId: 1 },
+        { name: "badge-userId-index", unique: true }
+      )
+      console.log("Init create index notification done.")
+
      
       console.log("Done!")
       console.log("\n")
