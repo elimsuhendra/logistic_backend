@@ -25,11 +25,16 @@ export const BADGE_TOPIC = topic('Badge')
 export const toObjectId = id => (id && ObjectId.isValid(String(id)) ? ObjectId(String(id)) : null)
 
 // Records that have approvals, keyed by Approval.collectionName (= mongo collection key);
-// the record's label and number are used in the notification's title and message
+// the record's label and number are used in the notification's title and message, and
+// route is the record's dashboard page (opened with ?action=view)
 const RECORDS = {
-  CashRequest: { label: 'Cash Request', noField: 'cashRequestNo' },
-  CashRequestSettlement: { label: 'Cash Request Settlement', noField: 'settlementNo' },
+  CashRequest: { label: 'Cash Request', noField: 'cashRequestNo', route: '/cash-request' },
+  CashRequestSettlement: { label: 'Cash Request Settlement', noField: 'settlementNo', route: '/cash-request-settlement' },
 }
+
+// Dashboard link to view a record: DASHBOARD_URL + route + /id?action=view
+const recordViewUrl = (config, id) =>
+  `${(process.env.DASHBOARD_URL || '').replace(/\/+$/, '')}${config.route}/${id}?action=view`
 
 async function findRecord(mongo, collectionName, id) {
   const config = RECORDS[collectionName]
@@ -126,19 +131,20 @@ export async function notify(mongo, {
   }
 }
 
-// APPROVAL_TURN: it is now this approval's approver's turn to act on its record
+// APPROVAL_TURN: the approval was updated to Pending and it is now its approver's turn
+// to act on its record. The message links to the record's view page.
 export async function notifyApprovalTurn(mongo, approval, creatorId) {
   if (!approval || !approval.userId) return []
   const { record, config } = await findRecord(mongo, approval.collectionName, approval.reffId)
   if (!record) return []
-  const no = record[config.noField] || approval.reffNo || ''
+  const no = approval.reffNo || record[config.noField] || ''
   return notify(mongo, {
     type: NOTIFICATION_TYPES.APPROVAL_TURN,
     recipientIds: [approval.userId],
     creatorId,
     accountId: record.accountId || approval.accountId,
     title: `${config.label} waiting for your approval`,
-    message: `${no} is waiting for your approval.`,
+    message: `${config.label} with No: ${no} need approval. You can click this link for more details ${recordViewUrl(config, record._id)}`,
     payload: { approvalId: String(approval._id) },
   })
 }
