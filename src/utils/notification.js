@@ -26,15 +26,15 @@ export const toObjectId = id => (id && ObjectId.isValid(String(id)) ? ObjectId(S
 
 // Records that have approvals, keyed by Approval.collectionName (= mongo collection key);
 // the record's label and number are used in the notification's title and message, and
-// route is the record's dashboard page (opened with ?action=view)
+// route is the record's dashboard page (opened with ?action=view or ?action=edit)
 const RECORDS = {
   CashRequest: { label: 'Cash Request', noField: 'cashRequestNo', route: '/cash-request' },
   CashRequestSettlement: { label: 'Cash Request Settlement', noField: 'settlementNo', route: '/cash-request-settlement' },
 }
 
-// Dashboard link to view a record: DASHBOARD_URL + route + /id?action=view
-const recordViewUrl = (config, id) =>
-  `${(process.env.DASHBOARD_URL || '').replace(/\/+$/, '')}${config.route}/${id}?action=view`
+// Dashboard link to a record's page: DASHBOARD_URL + route + /id?action=view|edit
+const recordUrl = (config, id, action = 'view') =>
+  `${(process.env.DASHBOARD_URL || '').replace(/\/+$/, '')}${config.route}/${id}?action=${action}`
 
 async function findRecord(mongo, collectionName, id) {
   const config = RECORDS[collectionName]
@@ -144,13 +144,13 @@ export async function notifyApprovalTurn(mongo, approval, creatorId) {
     creatorId,
     accountId: record.accountId || approval.accountId,
     title: `${config.label} waiting for your approval`,
-    message: `${config.label} with No: ${no} need approval. You can click this link for more details ${recordViewUrl(config, record._id)}`,
+    message: `${config.label} with No: ${no} need approval. You can click this link for more details ${recordUrl(config, record._id, 'view')}`,
     payload: { approvalId: String(approval._id) },
   })
 }
 
 // APPROVAL_APPROVED / APPROVAL_REJECTED / APPROVAL_REVISION: tells the record's creator
-// (record.userId) the outcome of its approval
+// (record.userId) the outcome of its approval. A Revision links to the record's edit page.
 const DECISIONS = {
   Approved: { type: NOTIFICATION_TYPES.APPROVAL_APPROVED, verb: 'approved' },
   Rejected: { type: NOTIFICATION_TYPES.APPROVAL_REJECTED, verb: 'rejected' },
@@ -164,13 +164,16 @@ export async function notifyApprovalDecision(mongo, approval, status, creatorId)
   if (!record || !record.userId) return []
   const no = record[config.noField] || approval.reffNo || ''
   const note = approval.note ? ` Note: ${approval.note}` : ''
+  const message = status === 'Revision'
+    ? `${config.label} with No: ${approval.reffNo || no} has been sent back for revision. check this link for more details: ${recordUrl(config, record._id, 'edit')}`
+    : `${no} has been ${decision.verb}.${note}`
   return notify(mongo, {
     type: decision.type,
     recipientIds: [record.userId],
     creatorId,
     accountId: record.accountId || approval.accountId,
     title: `${config.label} ${decision.verb}`,
-    message: `${no} has been ${decision.verb}.${note}`,
+    message,
     payload: { approvalId: String(approval._id), status },
   })
 }
