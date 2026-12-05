@@ -41,8 +41,8 @@ const runIndexing = async () => {
         { name: "notification-recipient-createdAt-index" }
       )
       await mongo.Notification.createIndex(
-        { objectType: 1, objectId: 1 },
-        { name: "notification-object-index" }
+        { creatorId: 1, createdAt: -1 },
+        { name: "notification-creator-createdAt-index" }
       )
       await mongo.Notification.createIndex(
         { recipientId: 1, dedupeKey: 1 },

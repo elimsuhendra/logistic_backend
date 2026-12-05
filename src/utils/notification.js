@@ -4,8 +4,8 @@ import pubsub from 'src/utils/pubsub'
 // Notifications: one document per recipient in the notifications collection, and a
 // cached unread count per user in the badges collection (read by the dashboard menu).
 //
-// notifications: { accountId, recipientId, creatorId, type, title, message, objectType,
-//   objectId, objectNo, url, payload, dedupeKey, isRead, readAt, createdAt, deletedAt }
+// notifications: { accountId, recipientId, creatorId, type, title, message, payload,
+//   dedupeKey, isRead, readAt, createdAt, updatedAt, deletedAt }
 // badges: { userId, accountId, unreadNotificationCount, updatedAt }
 
 export const NOTIFICATION_TYPES = {
@@ -24,10 +24,11 @@ export const BADGE_TOPIC = topic('Badge')
 
 export const toObjectId = id => (id && ObjectId.isValid(String(id)) ? ObjectId(String(id)) : null)
 
-// Records that have approvals, keyed by Approval.collectionName (= mongo collection key)
+// Records that have approvals, keyed by Approval.collectionName (= mongo collection key);
+// the record's label and number are used in the notification's title and message
 const RECORDS = {
-  CashRequest: { label: 'Cash Request', noField: 'cashRequestNo', route: '/cash-request' },
-  CashRequestSettlement: { label: 'Cash Request Settlement', noField: 'settlementNo', route: '/cash-request-settlement' },
+  CashRequest: { label: 'Cash Request', noField: 'cashRequestNo' },
+  CashRequestSettlement: { label: 'Cash Request Settlement', noField: 'settlementNo' },
 }
 
 async function findRecord(mongo, collectionName, id) {
@@ -37,8 +38,6 @@ async function findRecord(mongo, collectionName, id) {
   const record = await mongo[collectionName].findOne({ _id: objectId })
   return record ? { record, config } : {}
 }
-
-const recordUrl = (config, id) => `${config.route}/${id}?action=view`
 
 // Recounts a user's unread notifications into their badge and publishes it.
 // Returns the badge document.
@@ -76,10 +75,6 @@ export async function notify(mongo, {
   accountId = null,
   title,
   message = '',
-  objectType = null,
-  objectId = null,
-  objectNo = null,
-  url = null,
   payload = null,
   dedupeKey = null,
   includeCreator = false, // status changes (Due / Finish) reach the creator even when they caused it
@@ -110,10 +105,6 @@ export async function notify(mongo, {
       type,
       title,
       message,
-      objectType,
-      objectId: objectId ? String(objectId) : null,
-      objectNo,
-      url,
       payload,
       dedupeKey,
       isRead: false,
@@ -148,10 +139,6 @@ export async function notifyApprovalTurn(mongo, approval, creatorId) {
     accountId: record.accountId || approval.accountId,
     title: `${config.label} waiting for your approval`,
     message: `${no} is waiting for your approval.`,
-    objectType: approval.collectionName,
-    objectId: record._id,
-    objectNo: no,
-    url: recordUrl(config, record._id),
     payload: { approvalId: String(approval._id) },
   })
 }
@@ -178,10 +165,6 @@ export async function notifyApprovalDecision(mongo, approval, status, creatorId)
     accountId: record.accountId || approval.accountId,
     title: `${config.label} ${decision.verb}`,
     message: `${no} has been ${decision.verb}.${note}`,
-    objectType: approval.collectionName,
-    objectId: record._id,
-    objectNo: no,
-    url: recordUrl(config, record._id),
     payload: { approvalId: String(approval._id), status },
   })
 }
@@ -192,7 +175,6 @@ const STATUS_LABELS = { Due_3_Days: 'Due 3 Days', Due_5_Days: 'Due 5 Days', Fini
 
 export async function notifyCashRequestStatus(mongo, cashRequest, statusOperation, creatorId) {
   if (!cashRequest || !cashRequest.userId || !STATUS_LABELS[statusOperation]) return []
-  const config = RECORDS.CashRequest
   const no = cashRequest.cashRequestNo || ''
   const finished = statusOperation === 'Finish'
   return notify(mongo, {
@@ -204,10 +186,6 @@ export async function notifyCashRequestStatus(mongo, cashRequest, statusOperatio
     message: finished
       ? `${no} is finished: its settlement has been approved.`
       : `${no} is now ${STATUS_LABELS[statusOperation]}. Please submit its settlement.`,
-    objectType: 'CashRequest',
-    objectId: cashRequest._id,
-    objectNo: no,
-    url: recordUrl(config, cashRequest._id),
     payload: { statusOperation },
     includeCreator: true,
     dedupeKey: `${finished ? NOTIFICATION_TYPES.CASH_REQUEST_FINISHED : NOTIFICATION_TYPES.CASH_REQUEST_DUE}:${cashRequest._id}:${statusOperation}`,

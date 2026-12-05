@@ -10,10 +10,6 @@ type Notification {
   type: NotificationTypeEnum
   title: String
   message: String
-  objectType: String       # collection of the record, e.g. CashRequest, CashRequestSettlement
-  objectId: String         # id of the record
-  objectNo: String         # number of the record, e.g. the Cash Request No.
-  url: String              # dashboard route of the record
   payload: JSON
   isRead: Boolean
   readAt: Date
@@ -51,12 +47,10 @@ enum NotificationOrder {
 # user) and / or sent (creatorId = the user), see scope
 input NotificationFilter {
   scope: NotificationScopeEnum
-  search: String           # title, message or record number
+  search: String           # title or message
   recipientId: String
   type: NotificationTypeEnum
   type_in: [NotificationTypeEnum]
-  objectType: String
-  objectId: String
   isRead: Boolean
   createdAt_gte: Date
   createdAt_lte: Date
@@ -78,17 +72,13 @@ type User {
 }
 
 # createNotification: one notification per recipient. updateNotification: the sender
-# (creatorId) may change type, title, message, url and the record; the recipient may
-# change isRead. recipientIds is only used when creating.
+# (creatorId) may change type, title and message; the recipient may change isRead.
+# recipientIds is only used when creating.
 input NotificationInput {
   recipientIds: [String]
   type: NotificationTypeEnum
   title: String
   message: String
-  url: String
-  objectType: String
-  objectId: String
-  objectNo: String
   isRead: Boolean
 }
 

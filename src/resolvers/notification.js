@@ -25,15 +25,13 @@ function notificationQuery(user, filter = {}) {
   if (filter.recipientId && toObjectId(filter.recipientId)) and.push({ recipientId: toObjectId(filter.recipientId) })
   if (filter.type) and.push({ type: filter.type })
   if (filter.type_in && filter.type_in.length > 0) and.push({ type: { $in: filter.type_in } })
-  if (filter.objectType) and.push({ objectType: filter.objectType })
-  if (filter.objectId) and.push({ objectId: String(filter.objectId) })
   if (filter.isRead === true) and.push({ isRead: true })
   if (filter.isRead === false) and.push({ isRead: false })
   if (filter.createdAt_gte) and.push({ createdAt: { $gte: toDate(filter.createdAt_gte) } })
   if (filter.createdAt_lte) and.push({ createdAt: { $lte: toDate(filter.createdAt_lte) } })
   if (filter.search && String(filter.search).trim()) {
     const regex = { $regex: sanitizeRegex(String(filter.search).trim()), $options: 'i' }
-    and.push({ $or: [{ title: regex }, { message: regex }, { objectNo: regex }] })
+    and.push({ $or: [{ title: regex }, { message: regex }] })
   }
   return { $and: and }
 }
@@ -67,7 +65,6 @@ export default {
     accountId: parent => strId(parent.accountId),
     recipientId: parent => strId(parent.recipientId),
     creatorId: parent => strId(parent.creatorId),
-    objectId: parent => strId(parent.objectId),
     isRead: parent => !!parent.isRead,
     creator: ({ creatorId }, args, { dataloaders }) => loadUser(creatorId, dataloaders),
     recipient: ({ recipientId }, args, { dataloaders }) => loadUser(recipientId, dataloaders),
@@ -159,10 +156,6 @@ export default {
           accountId: sender && sender.accountId,
           title,
           message: clean(input.message) || '',
-          objectType: clean(input.objectType) || null,
-          objectId: clean(input.objectId) || null,
-          objectNo: clean(input.objectNo) || null,
-          url: clean(input.url) || null,
           includeCreator: true,
         })
         if (notifications.length === 0) return { success: false, message: 'Failed to create the notification.' }
@@ -175,8 +168,8 @@ export default {
         }
       }
     ),
-    // The sender may change the content (type, title, message, url, record); the
-    // recipient may change isRead.
+    // The sender may change the content (type, title, message); the recipient may
+    // change isRead.
     updateNotification: requiresAuth.createResolver(
       async (parent, { id, input }, { mongo, user }) => {
         const existing = toObjectId(id) &&
@@ -189,7 +182,7 @@ export default {
         const set = {}
 
         if (isSender) {
-          ;['type', 'title', 'message', 'url', 'objectType', 'objectId', 'objectNo'].forEach(key => {
+          ;['type', 'title', 'message'].forEach(key => {
             if (input[key] !== undefined) set[key] = input[key] === null ? null : clean(input[key])
           })
           if ('title' in set && !set.title) return { success: false, message: 'Title is required.' }
