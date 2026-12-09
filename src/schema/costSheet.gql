@@ -1,0 +1,155 @@
+# CostSheet: Cost Sheet Trucking (Trucking Division), stored in the costSheets collection.
+# One sheet per job: header (Bill To / Shipper / Consignee / Means of Transport / Job
+# Number / No Truck / Tgl Kirim / Surat Jalan), the charges (Description of Charges,
+# Revenue, Cost, Paid To) and the footer (DN / Up / Rekening). Approval (Maker /
+# Checking / Finance Checking) uses the Approval documents (collectionName CostSheet).
+type CostSheet {
+  id: String!
+  accountId: String
+  costSheetNo: String            # e.g. CBM/CS/2612/0001
+  jobPlanningId: String          # Job Number (picker)
+  jobPlanningNo: String
+  billToId: String               # Bill To (customer)
+  billToAddress: String          # Bill To lines under the name
+  shipperId: String              # Shipper (customer)
+  consigneeId: String            # Consignee (customer)
+  meansOfTransport: String       # e.g. 10 CBM
+  policeNo: String               # No Truck
+  deliveryDate: Date             # Tgl Kirim
+  deliveryOrderNo: String        # Surat Jalan
+  charges: [costSheetChargeObject]
+  totalRevenue: Float            # sum of charges[].revenue
+  totalCost: Float               # sum of charges[].cost
+  profit: Float                  # totalRevenue - totalCost
+  dn: String                     # DN
+  up: String                     # Up (attention)
+  bankAccount: String            # Rekening
+  note: String
+  userId: String                 # created by (Maker)
+  isDraft: Boolean               # saved with Save as Draft
+  # current status of the approval process (from the active approvals): null (no
+  # approvals / draft), Pending, Revision, Rejected or Approved (final approver approved)
+  approvalStatus: approvalEnum
+  # when the approval was last updated: latest updatedAt of the active approvals
+  approvalUpdatedAt: Date
+  createdAt: Date
+  updatedAt: Date
+
+  # relations
+  jobPlanning: JobPlanning
+  billTo: Customer
+  shipper: Customer
+  consignee: Customer
+  user: User
+}
+
+# One row of Description of Charges
+type costSheetChargeObject {
+  description: String
+  revenue: Float                 # billed to the customer
+  cost: Float                    # paid to (Paid To)
+  paidTo: String
+}
+
+input costSheetChargeObjectInput {
+  description: String
+  revenue: Float
+  cost: Float
+  paidTo: String
+}
+
+enum CostSheetOrder {
+  costSheetNo_DESC
+  costSheetNo_ASC
+  deliveryDate_DESC
+  deliveryDate_ASC
+  createdAt_DESC
+  createdAt_ASC
+  updatedAt_DESC
+  updatedAt_ASC
+}
+
+input CostSheetFilter {
+  OR: [CostSheetFilter!]
+  AND: [CostSheetFilter!]
+  _id_in: [String]
+  _id_nin: [String]
+  accountId: String
+  jobPlanningId: String
+  billToId: String
+  costSheetNo: String
+  costSheetNo_regex: String
+  # costSheetNo, jobPlanningNo, policeNo or deliveryOrderNo contains the text
+  search: String
+  userId: String
+  isDraft: Boolean
+  deliveryDate_gte: Date
+  deliveryDate_lte: Date
+  createdAt_gte: Date
+  createdAt_lte: Date
+}
+
+input CostSheetInput {
+  # e.g. CBM/CS/2612/0001 (numbered by the dashboard after getLastCostSheet); a cost
+  # sheet that already has a number keeps it
+  costSheetNo: String
+  # account of the cost sheet (the dashboard's current account); create only
+  accountId: String
+  jobPlanningId: String
+  billToId: String
+  billToAddress: String
+  shipperId: String
+  consigneeId: String
+  meansOfTransport: String
+  policeNo: String
+  deliveryDate: Date
+  deliveryOrderNo: String
+  charges: [costSheetChargeObjectInput]
+  dn: String
+  up: String
+  bankAccount: String
+  note: String
+  # true: Save as Draft; false / omitted: Submit
+  isDraft: Boolean
+}
+
+type CostSheetResponse {
+  success: Boolean!
+  message: String
+  costSheet: CostSheet
+}
+
+type DeleteCostSheetResponse {
+  success: Boolean!
+  message: String
+}
+
+type Query {
+  allCostSheets(
+    filter: CostSheetFilter
+    first: Int
+    skip: Int
+    orderBy: CostSheetOrder
+  ): [CostSheet]
+  _allCostSheetsMeta(filter: CostSheetFilter): ObjectMeta
+  getCostSheet(id: String!): CostSheet
+  # cost sheet with the highest costSheetNo starting with the prefix (e.g. "CBM/CS/2612")
+  getLastCostSheet(prefixCostSheetNo: String): CostSheet
+}
+
+type Mutation {
+  createCostSheet(input: CostSheetInput!): CostSheetResponse
+  # the costSheetNo of a saved cost sheet is kept
+  updateCostSheet(id: String!, input: CostSheetInput!): CostSheetResponse
+  deleteCostSheet(id: String!): DeleteCostSheetResponse
+}
+
+type CostSheetSubscriptionPayload {
+  mutation: _ModelMutationType!
+  node: CostSheet
+  previousValues: CostSheet
+}
+
+type Subscription {
+  CostSheet(filter: SubscriptionFilter, dataFilter: CostSheetFilter): CostSheetSubscriptionPayload
+}
