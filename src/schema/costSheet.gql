@@ -1,68 +1,177 @@
-# CostSheet: Cost Sheet Trucking (Trucking Division), stored in the costSheets collection.
-# One sheet per job: header (Bill To / Shipper / Consignee / Means of Transport / Job
-# Number / No Truck / Tgl Kirim / Surat Jalan), the charges (Description of Charges,
-# Revenue, Cost, Paid To) and the footer (DN / Up / Rekening). Approval (Maker /
-# Checking / Finance Checking) uses the Approval documents (collectionName CostSheet).
+# CostSheet: cost sheet of a job (costSheets collection), for the Trucking division and
+# EXIM (export / import). One shared header (Shipment Information), a type-specific
+# block (trucking or exim, never both), the charge lines and stored totals. Approval
+# (e.g. Finance then Director) uses the Approval documents (collectionName CostSheet).
+#
+# Number: [account.initial]/CS-[TRUCKING|EXIM]/[YYMM]/[0001..], assigned by the server
+# from an atomic counter on the first save (draft included) and never changed.
 type CostSheet {
   id: String!
   accountId: String
-  costSheetNo: String            # e.g. CBM/CS/2612/0001
-  jobPlanningId: String          # Job Number (picker)
-  jobPlanningNo: String
-  billToId: String               # Bill To (customer)
-  billToAddress: String          # Bill To lines under the name
-  shipperId: String              # Shipper (customer)
-  consigneeId: String            # Consignee (customer)
-  meansOfTransport: String       # e.g. 10 CBM
-  policeNo: String               # No Truck
-  deliveryDate: Date             # Tgl Kirim
-  deliveryOrderNo: String        # Surat Jalan
-  charges: [costSheetChargeObject]
-  totalRevenue: Float            # sum of charges[].revenue
-  totalCost: Float               # sum of charges[].cost
-  profit: Float                  # totalRevenue - totalCost
-  dn: String                     # DN
-  up: String                     # Up (attention)
-  bankAccount: String            # Rekening
-  note: String
-  userId: String                 # created by (Maker)
+  costSheetType: CostSheetTypeEnum
+  costSheetNo: String            # e.g. CBM/CS-EXIM/2406/0011
+  sequence: Int                  # numeric part of costSheetNo (11)
+
+  # Shipment Information
+  userId: String                 # Created By
+  jobPlanningId: String
+  jobPlanningNo: String          # copy of the job planning's No.
+  billingToId: String            # customer
+  billingToName: String          # copy of the customer's name (print / history)
+  billingToAddress: String
+  invoiceNo: String
+  etd: Date
+
+  # Shipment Details: trucking when costSheetType is TRUCKING, exim when EXIM
+  trucking: CostSheetTrucking
+  exim: CostSheetExim
+
+  charges: [CostSheetCharge]
+  totals: CostSheetTotals        # recalculated by the server on every save
+
+  remarks: String
   isDraft: Boolean               # saved with Save as Draft
   # current status of the approval process (from the active approvals): null (no
   # approvals / draft), Pending, Revision, Rejected or Approved (final approver approved)
   approvalStatus: approvalEnum
-  # when the approval was last updated: latest updatedAt of the active approvals
   approvalUpdatedAt: Date
+  # false once submitted and Pending / Approved / Rejected: only invoiceNo and remarks
+  # can still be changed
+  isEditable: Boolean
   createdAt: Date
   updatedAt: Date
 
   # relations
   jobPlanning: JobPlanning
-  billTo: Customer
-  shipper: Customer
-  consignee: Customer
+  billingTo: Customer
   user: User
 }
 
-# One row of Description of Charges
-type costSheetChargeObject {
-  description: String
-  revenue: Float                 # billed to the customer
-  cost: Float                    # paid to (Paid To)
-  paidTo: String
+enum CostSheetTypeEnum {
+  TRUCKING
+  EXIM
 }
 
-input costSheetChargeObjectInput {
+type CostSheetTrucking {
+  shipperId: String              # customer
+  shipperName: String
+  consigneeId: String            # customer
+  consigneeName: String
+  meansOfTransport: String       # e.g. 10 CBM
+  policeNo: String               # No Truck, e.g. B 9221 CXT
+  doNo: String                   # DO No. (surat jalan), e.g. 26/C300/0135165
+  vehicleId: String
+  driverId: String               # user (job planning destination driver)
+  driverName: String
+}
+
+type CostSheetExim {
+  volume: String                 # e.g. 1X40'HQ
+  mblNo: String                  # MBL / MAWB No.
+  hblNo: String                  # HBL / HAWB No.
+  agentId: String
+  agentName: String
+  feeder: String                 # vessel / voyage, e.g. KMTC OSAKA/2408S
+  pol: String
+  pod: String
+  connecting: String
+  eta: Date
+  exchangeRate: Float            # default rate of exchangeRateCurrency → IDR for the charges
+  exchangeRateCurrency: String   # e.g. USD
+}
+
+# One charge line. revenue.amount = qty × price; cost.amount as entered; amountIdr =
+# amount × exchangeRate (IDR rounded to whole rupiah, other currencies to 2 decimals)
+type CostSheetCharge {
+  id: String
+  index: Int                     # "No" column, from 1
+  chargeId: String               # optional charges master
   description: String
-  revenue: Float
-  cost: Float
-  paidTo: String
+  qty: Float
+  currency: String               # IDR, USD, ...
+  exchangeRate: Float            # 1 for IDR
+  price: Float                   # unit price (revenue)
+  revenue: CostSheetMoney
+  cost: CostSheetMoney
+  paidTo: CostSheetPaidTo
+}
+
+type CostSheetMoney {
+  amount: Float                  # in the line's currency
+  amountIdr: Float
+}
+
+enum CostSheetPaidToTypeEnum {
+  VENDOR
+  DRIVER
+  AGENT
+  OTHER
+}
+
+type CostSheetPaidTo {
+  type: CostSheetPaidToTypeEnum
+  id: String
+  name: String
+}
+
+type CostSheetTotals {
+  revenueIdr: Float
+  costIdr: Float
+  costUsd: Float                 # cost of the USD lines, in USD
+  profitIdr: Float               # revenueIdr - costIdr
+  marginPct: Float               # profitIdr / revenueIdr × 100 (1 decimal); null without revenue
+}
+
+input CostSheetTruckingInput {
+  shipperId: String
+  consigneeId: String
+  meansOfTransport: String
+  policeNo: String
+  doNo: String
+  vehicleId: String
+  driverId: String
+  # used when driverId is empty or not a user (e.g. an outside driver)
+  driverName: String
+}
+
+input CostSheetEximInput {
+  volume: String
+  mblNo: String
+  hblNo: String
+  agentId: String
+  agentName: String
+  feeder: String
+  pol: String
+  pod: String
+  connecting: String
+  eta: Date
+  exchangeRate: Float
+  exchangeRateCurrency: String   # default USD
+}
+
+input CostSheetPaidToInput {
+  type: CostSheetPaidToTypeEnum
+  id: String
+  name: String
+}
+
+input CostSheetChargeInput {
+  id: String                     # keep a saved line's id
+  chargeId: String
+  description: String
+  qty: Float                     # default 1
+  currency: String               # default IDR
+  exchangeRate: Float            # default: 1 for IDR, else the exim exchangeRate
+  price: Float
+  costAmount: Float              # cost in the line's currency
+  paidTo: CostSheetPaidToInput
 }
 
 enum CostSheetOrder {
   costSheetNo_DESC
   costSheetNo_ASC
-  deliveryDate_DESC
-  deliveryDate_ASC
+  etd_DESC
+  etd_ASC
   createdAt_DESC
   createdAt_ASC
   updatedAt_DESC
@@ -75,41 +184,38 @@ input CostSheetFilter {
   _id_in: [String]
   _id_nin: [String]
   accountId: String
+  costSheetType: CostSheetTypeEnum
   jobPlanningId: String
-  billToId: String
+  billingToId: String
   costSheetNo: String
   costSheetNo_regex: String
-  # costSheetNo, jobPlanningNo, policeNo or deliveryOrderNo contains the text
+  invoiceNo: String
+  invoiceNo_regex: String
+  # costSheetNo, jobPlanningNo, invoiceNo, billingToName, policeNo, doNo, MBL or HBL contains the text
   search: String
   userId: String
   isDraft: Boolean
-  deliveryDate_gte: Date
-  deliveryDate_lte: Date
+  etd_gte: Date
+  etd_lte: Date
   createdAt_gte: Date
   createdAt_lte: Date
 }
 
 input CostSheetInput {
-  # e.g. CBM/CS/2612/0001 (numbered by the dashboard after getLastCostSheet); a cost
-  # sheet that already has a number keeps it
-  costSheetNo: String
-  # account of the cost sheet (the dashboard's current account); create only
+  # create only: the account (the dashboard's current account) and the type, which is
+  # part of the number and cannot change afterwards
   accountId: String
+  costSheetType: CostSheetTypeEnum
   jobPlanningId: String
-  billToId: String
-  billToAddress: String
-  shipperId: String
-  consigneeId: String
-  meansOfTransport: String
-  policeNo: String
-  deliveryDate: Date
-  deliveryOrderNo: String
-  charges: [costSheetChargeObjectInput]
-  dn: String
-  up: String
-  bankAccount: String
-  note: String
-  # true: Save as Draft; false / omitted: Submit
+  billingToId: String
+  billingToAddress: String
+  invoiceNo: String
+  etd: Date
+  trucking: CostSheetTruckingInput
+  exim: CostSheetEximInput
+  charges: [CostSheetChargeInput]
+  remarks: String
+  # true: Save as Draft (required fields not checked); false / omitted: Submit
   isDraft: Boolean
 }
 
@@ -133,13 +239,13 @@ type Query {
   ): [CostSheet]
   _allCostSheetsMeta(filter: CostSheetFilter): ObjectMeta
   getCostSheet(id: String!): CostSheet
-  # cost sheet with the highest costSheetNo starting with the prefix (e.g. "CBM/CS/2612")
-  getLastCostSheet(prefixCostSheetNo: String): CostSheet
+  # the number the next cost sheet of this type would get (shown on the create form);
+  # the real number is assigned on save
+  previewCostSheetNo(costSheetType: CostSheetTypeEnum!, accountId: String): String
 }
 
 type Mutation {
   createCostSheet(input: CostSheetInput!): CostSheetResponse
-  # the costSheetNo of a saved cost sheet is kept
   updateCostSheet(id: String!, input: CostSheetInput!): CostSheetResponse
   deleteCostSheet(id: String!): DeleteCostSheetResponse
 }
