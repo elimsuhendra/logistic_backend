@@ -62,6 +62,8 @@ export default async () => {
       CashRequest: db.collection("cashRequests"),
       Settlement: db.collection("settlements"),
       CashRequestSettlement: db.collection("cashRequestSettlements"),
+      CostSheet: db.collection("costSheets"),
+      Counter: db.collection("counters"),
       Category: db.collection("categories"),
       Voucher: db.collection("vouchers"),
       Workflow: db.collection("workflows"),

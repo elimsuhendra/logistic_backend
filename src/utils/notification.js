@@ -30,6 +30,7 @@ export const toObjectId = id => (id && ObjectId.isValid(String(id)) ? ObjectId(S
 const RECORDS = {
   CashRequest: { label: 'Cash Request', noField: 'cashRequestNo', route: '/cash-request' },
   CashRequestSettlement: { label: 'Cash Request Settlement', noField: 'settlementNo', route: '/cash-request-settlement' },
+  CostSheet: { label: 'Cost Sheet', noField: 'costSheetNo', route: '/cost-sheet' },
 }
 
 // Dashboard link to a record's page: DASHBOARD_URL + route + /id?action=view|edit

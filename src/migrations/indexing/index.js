@@ -54,6 +54,30 @@ const runIndexing = async () => {
       )
       console.log("Init create index notification done.")
 
+      console.log("Init create index costSheet.")
+      // numbers are never reused (counter), so deleted cost sheets keep theirs too
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, costSheetNo: 1 },
+        { name: "costSheet-account-costSheetNo-index", unique: true }
+      )
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, costSheetType: 1, createdAt: -1 },
+        { name: "costSheet-account-type-createdAt-index" }
+      )
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, jobPlanningId: 1 },
+        { name: "costSheet-account-jobPlanning-index" }
+      )
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, invoiceNo: 1 },
+        { name: "costSheet-account-invoiceNo-index", sparse: true }
+      )
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, etd: -1 },
+        { name: "costSheet-account-etd-index" }
+      )
+      console.log("Init create index costSheet done.")
+
      
       console.log("Done!")
       console.log("\n")
