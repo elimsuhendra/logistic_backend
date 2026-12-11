@@ -31,6 +31,53 @@ const runIndexing = async () => {
       )
       console.log("Init create index jobOrder done.")
 
+      console.log("Init create index notification.")
+      await mongo.Notification.createIndex(
+        { recipientId: 1, isRead: 1, createdAt: -1 },
+        { name: "notification-recipient-isRead-createdAt-index" }
+      )
+      await mongo.Notification.createIndex(
+        { recipientId: 1, createdAt: -1 },
+        { name: "notification-recipient-createdAt-index" }
+      )
+      await mongo.Notification.createIndex(
+        { creatorId: 1, createdAt: -1 },
+        { name: "notification-creator-createdAt-index" }
+      )
+      await mongo.Notification.createIndex(
+        { recipientId: 1, dedupeKey: 1 },
+        { name: "notification-recipient-dedupeKey-index", unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } }
+      )
+      await mongo.Badge.createIndex(
+        { userId: 1 },
+        { name: "badge-userId-index", unique: true }
+      )
+      console.log("Init create index notification done.")
+
+      console.log("Init create index costSheet.")
+      // numbers are never reused (counter), so deleted cost sheets keep theirs too
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, costSheetNo: 1 },
+        { name: "costSheet-account-costSheetNo-index", unique: true }
+      )
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, costSheetType: 1, createdAt: -1 },
+        { name: "costSheet-account-type-createdAt-index" }
+      )
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, jobPlanningId: 1 },
+        { name: "costSheet-account-jobPlanning-index" }
+      )
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, invoiceNo: 1 },
+        { name: "costSheet-account-invoiceNo-index", sparse: true }
+      )
+      await mongo.CostSheet.createIndex(
+        { accountId: 1, etd: -1 },
+        { name: "costSheet-account-etd-index" }
+      )
+      console.log("Init create index costSheet done.")
+
      
       console.log("Done!")
       console.log("\n")

@@ -36,6 +36,34 @@ const menuPermissions = [
     updatedAt: null,
     deletedAt: null,
     inactive: false,
+    label: "Notifications",
+    code: "notifications",
+    permissions: {
+      view: {
+        enable: true,
+        url: "/notifications",
+      },
+      create: {
+        enable: true,
+        url: "/notifications/create",
+      },
+      update: {
+        enable: true,
+        url: "/notifications/update",
+      },
+      delete: {
+        enable: true,
+        url: "/notifications/delete",
+      },
+    },
+  },
+  {
+    seeder: true,
+    locked: true,
+    createdAt: Date.now() + indexTime++,
+    updatedAt: null,
+    deletedAt: null,
+    inactive: false,
     label: "Users",
     code: "users",
     permissions: {

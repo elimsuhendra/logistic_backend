@@ -62,6 +62,8 @@ export default async () => {
       CashRequest: db.collection("cashRequests"),
       Settlement: db.collection("settlements"),
       CashRequestSettlement: db.collection("cashRequestSettlements"),
+      CostSheet: db.collection("costSheets"),
+      Counter: db.collection("counters"),
       Category: db.collection("categories"),
       Voucher: db.collection("vouchers"),
       Workflow: db.collection("workflows"),
@@ -92,7 +94,9 @@ export default async () => {
       Menu: db.collection("menus"),
       Role: db.collection("roles"),
       Employee: db.collection("employee"),
-      Approval: db.collection("approvals")
+      Approval: db.collection("approvals"),
+      Notification: db.collection("notifications"),
+      Badge: db.collection("badges")
     },
     db,
   }
