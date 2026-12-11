@@ -49,8 +49,6 @@ const toDate = value => {
   return Number.isFinite(date.valueOf()) ? date : null
 }
 
-const decimal = value => (num(value) > 0 ? Decimal128.fromString(String(num(value))) : null)
-
 // IDR in whole rupiah, other currencies to 2 decimals
 export const roundMoney = (value, currency) =>
   currency === 'IDR' ? Math.round(num(value)) : Math.round(num(value) * 100) / 100
@@ -59,10 +57,10 @@ const pad4 = n => String(n).padStart(4, '0')
 
 // ---------------------------------------------------------------- charges / totals
 
-// One charge line from a CostSheetChargeInput. type: the cost sheet type; exim: the
-// exim block (default exchange rate). Lines without description, price and cost are
-// dropped (null).
-export function buildCharge(input, index, { type, exim } = {}) {
+// One charge line from a CostSheetChargeInput. type: the cost sheet type. The rate to
+// IDR is the line's own exchangeRate (1 for IDR); there is no cost sheet level rate.
+// Lines without description, price and cost are dropped (null).
+export function buildCharge(input, index, { type } = {}) {
   const c = input || {}
   const description = text(c.description)
   const price = num(c.price)
@@ -71,11 +69,7 @@ export function buildCharge(input, index, { type, exim } = {}) {
 
   // trucking lines are always in rupiah
   const currency = type === 'TRUCKING' ? 'IDR' : code(c.currency) || 'IDR'
-  let rate = 1
-  if (currency !== 'IDR') {
-    rate = num(c.exchangeRate)
-    if (!(rate > 0) && exim && code(exim.exchangeRateCurrency || 'USD') === currency) rate = num(exim.exchangeRate)
-  }
+  const rate = currency === 'IDR' ? 1 : num(c.exchangeRate)
   const qty = c.qty === undefined || c.qty === null || c.qty === '' ? 1 : num(c.qty)
   const revenueAmount = roundMoney(qty * price, currency)
   const cost = roundMoney(costAmount, currency)
@@ -101,11 +95,12 @@ export function chargeTotals(charges) {
   const lines = Array.isArray(charges) ? charges : []
   const revenueIdr = lines.reduce((sum, c) => sum + num(c && c.revenue && c.revenue.amountIdr), 0)
   const costIdr = lines.reduce((sum, c) => sum + num(c && c.cost && c.cost.amountIdr), 0)
-  const costUsd = lines
-    .filter(c => c && c.currency === 'USD')
-    .reduce((sum, c) => sum + num(c.cost && c.cost.amount), 0)
+  const usdLines = lines.filter(c => c && c.currency === 'USD')
+  const revenueUsd = usdLines.reduce((sum, c) => sum + num(c.revenue && c.revenue.amount), 0)
+  const costUsd = usdLines.reduce((sum, c) => sum + num(c.cost && c.cost.amount), 0)
   const profitIdr = revenueIdr - costIdr
   return {
+    revenueUsd: Math.round(revenueUsd * 100) / 100,
     revenueIdr,
     costIdr,
     costUsd: Math.round(costUsd * 100) / 100,
@@ -154,6 +149,11 @@ function buildCostSheetFilters(filter) {
         { jobPlanningNo: regex },
         { invoiceNo: regex },
         { billingToName: regex },
+        { 'shipmentDetail.trucking.policeNo': regex },
+        { 'shipmentDetail.trucking.doNo': regex },
+        { 'shipmentDetail.exim.mblNo': regex },
+        { 'shipmentDetail.exim.hblNo': regex },
+        // cost sheets saved before shipmentDetail (until yarn db:migrate:costSheetShipmentDetail)
         { 'trucking.policeNo': regex },
         { 'trucking.doNo': regex },
         { 'exim.mblNo': regex },
@@ -260,16 +260,21 @@ function buildExim(input, prev) {
     volume: nullable(text(pick('volume'))),
     mblNo: nullable(code(pick('mblNo'))),
     hblNo: nullable(code(pick('hblNo'))),
-    agentId: oid(pick('agentId')),
     agentName: nullable(text(pick('agentName'))),
     feeder: nullable(text(pick('feeder'))),
     pol: nullable(code(pick('pol'))),
     pod: nullable(code(pick('pod'))),
     connecting: nullable(text(pick('connecting'))),
     eta: toDate(pick('eta')),
-    exchangeRate: decimal(pick('exchangeRate')),
-    exchangeRateCurrency: code(pick('exchangeRateCurrency')) || 'USD',
   }
+}
+
+// Shipment Details of a saved cost sheet. Cost sheets saved before shipmentDetail
+// kept trucking / exim at the top level (moved by yarn db:migrate:costSheetShipmentDetail).
+export const shipmentDetailOf = costSheet => {
+  const c = costSheet || {}
+  if (c.shipmentDetail) return { trucking: c.shipmentDetail.trucking || null, exim: c.shipmentDetail.exim || null }
+  return { trucking: c.trucking || null, exim: c.exim || null }
 }
 
 // a saved charge line → CostSheetChargeInput (to keep it when charges are not sent)
@@ -291,20 +296,20 @@ function missingOnSubmit(doc) {
   if (!doc.jobPlanningId) missing.push('Job Planning No.')
   if (!doc.billingToId) missing.push('Billing To')
   if (!doc.etd) missing.push('ETD')
+  const detail = doc.shipmentDetail || {}
   if (doc.costSheetType === 'TRUCKING') {
-    const t = doc.trucking || {}
+    const t = detail.trucking || {}
     if (!t.shipperId) missing.push('Shipper')
     if (!t.consigneeId) missing.push('Consignee')
     if (!t.meansOfTransport) missing.push('Means of Transport')
     if (!t.policeNo) missing.push('No Truck')
   } else {
-    const e = doc.exim || {}
+    const e = detail.exim || {}
     if (!e.volume) missing.push('Volume / Quantity')
     if (!e.mblNo) missing.push('MBL/MAWB No.')
     if (!e.agentName) missing.push('Agent')
     if (!e.pol) missing.push('POL')
     if (!e.pod) missing.push('POD')
-    if (!(num(e.exchangeRate) > 0)) missing.push('Exchange Rate')
     if (e.eta && doc.etd && e.eta < doc.etd) return ['ETA must not be before ETD']
   }
   if (!doc.charges.length) missing.push('at least 1 charge')
@@ -353,12 +358,17 @@ async function buildDoc(mongo, input, existing) {
     }
   }
 
-  const trucking = costSheetType === 'TRUCKING' ? await buildTrucking(mongo, input.trucking, prev.trucking) : null
-  const exim = costSheetType === 'EXIM' ? buildExim(input.exim, prev.exim) : null
+  // Shipment Details: only the block of the cost sheet's type
+  const detailInput = input.shipmentDetail || {}
+  const prevDetail = shipmentDetailOf(prev)
+  const shipmentDetail = {
+    trucking: costSheetType === 'TRUCKING' ? await buildTrucking(mongo, detailInput.trucking, prevDetail.trucking) : null,
+    exim: costSheetType === 'EXIM' ? buildExim(detailInput.exim, prevDetail.exim) : null,
+  }
 
   const chargeInputs = has('charges') ? input.charges : (prev.charges || []).map(chargeAsInput)
   const charges = chargeInputs
-    .map((c, i) => buildCharge(c, i, { type: costSheetType, exim }))
+    .map((c, i) => buildCharge(c, i, { type: costSheetType }))
     .filter(Boolean)
     .map((c, i) => ({ ...c, index: i + 1 }))
 
@@ -369,12 +379,11 @@ async function buildDoc(mongo, input, existing) {
     billingToId,
     billingToName,
     billingToAddress: pickText('billingToAddress'),
-    invoiceNo: pickText('invoiceNo'),
     etd: input.etd !== undefined ? toDate(input.etd) : prev.etd || null,
-    trucking,
-    exim,
+    shipmentDetail,
     charges,
     totals: chargeTotals(charges),
+    invoiceNo: pickText('invoiceNo'),
     remarks: pickText('remarks'),
     isDraft: typeof input.isDraft === 'boolean' ? input.isDraft : Boolean(prev.isDraft),
   }
@@ -402,6 +411,7 @@ export default {
   CostSheet: {
     id: parent => idText(parent._id || parent.id),
     ...idFields(['accountId', 'userId', 'jobPlanningId', 'billingToId']),
+    shipmentDetail: parent => shipmentDetailOf(parent),
     charges: parent => (Array.isArray(parent.charges) ? parent.charges : []),
     totals: parent => parent.totals || chargeTotals(parent.charges),
     isDraft: parent => Boolean(parent.isDraft),
@@ -416,10 +426,6 @@ export default {
     isEditable: async (parent, args, { mongo }) => !(await isLocked(mongo, parent)),
   },
   CostSheetTrucking: idFields(['shipperId', 'consigneeId', 'vehicleId', 'driverId']),
-  CostSheetExim: {
-    ...idFields(['agentId']),
-    exchangeRate: parent => (parent.exchangeRate ? num(parent.exchangeRate) : null),
-  },
   CostSheetCharge: {
     id: parent => idText(parent._id || parent.id),
     ...idFields(['chargeId']),
@@ -520,6 +526,10 @@ export default {
         context
       )
       if (updated instanceof Error) return { success: false, message: 'Failed to update the cost sheet.' }
+      // saved before shipmentDetail: drop the old top-level blocks now held in shipmentDetail
+      if (doc.shipmentDetail && (existing.trucking !== undefined || existing.exim !== undefined)) {
+        await mongo.CostSheet.updateOne({ _id: existing._id }, { $unset: { trucking: '', exim: '' } })
+      }
 
       const costSheet = await mongo.CostSheet.findOne({ _id: existing._id })
       return {

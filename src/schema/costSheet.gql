@@ -1,35 +1,40 @@
 # CostSheet: cost sheet of a job (costSheets collection), for the Trucking division and
-# EXIM (export / import). One shared header (Shipment Information), a type-specific
-# block (trucking or exim, never both), the charge lines and stored totals. Approval
-# (e.g. Finance then Director) uses the Approval documents (collectionName CostSheet).
+# EXIM (export / import). One shared header (Shipment Information), the type-specific
+# Shipment Details (shipmentDetail.trucking or shipmentDetail.exim, never both), the
+# charge lines and stored totals. Approval (e.g. Finance then Director) uses the
+# Approval documents (collectionName CostSheet).
 #
 # Number: [account.initial]/CS-[TRUCKING|EXIM]/[YYMM]/[0001..], assigned by the server
 # from an atomic counter on the first save (draft included) and never changed.
+#
+# There is no exchange rate on the cost sheet: every non-IDR charge line carries its
+# own exchangeRate (CostSheetCharge.exchangeRate).
 type CostSheet {
   id: String!
   accountId: String
+
+  # Shipment Information (same order as the form)
+  userId: String                 # Created By
   costSheetType: CostSheetTypeEnum
   costSheetNo: String            # e.g. CBM/CS-EXIM/2406/0011
   sequence: Int                  # numeric part of costSheetNo (11)
-
-  # Shipment Information
-  userId: String                 # Created By
   jobPlanningId: String
   jobPlanningNo: String          # copy of the job planning's No.
   billingToId: String            # customer
   billingToName: String          # copy of the customer's name (print / history)
   billingToAddress: String
-  invoiceNo: String
   etd: Date
 
   # Shipment Details: trucking when costSheetType is TRUCKING, exim when EXIM
-  trucking: CostSheetTrucking
-  exim: CostSheetExim
+  shipmentDetail: CostSheetShipmentDetail
 
   charges: [CostSheetCharge]
   totals: CostSheetTotals        # recalculated by the server on every save
 
+  # Billing Details
+  invoiceNo: String
   remarks: String
+
   isDraft: Boolean               # saved with Save as Draft
   # current status of the approval process (from the active approvals): null (no
   # approvals / draft), Pending, Revision, Rejected or Approved (final approver approved)
@@ -52,6 +57,12 @@ enum CostSheetTypeEnum {
   EXIM
 }
 
+# Only the block of the cost sheet's type is set; the other one is null
+type CostSheetShipmentDetail {
+  trucking: CostSheetTrucking
+  exim: CostSheetExim
+}
+
 type CostSheetTrucking {
   shipperId: String              # customer
   shipperName: String
@@ -69,19 +80,17 @@ type CostSheetExim {
   volume: String                 # e.g. 1X40'HQ
   mblNo: String                  # MBL / MAWB No.
   hblNo: String                  # HBL / HAWB No.
-  agentId: String
-  agentName: String
+  agentName: String              # free text, e.g. FOCUS
   feeder: String                 # vessel / voyage, e.g. KMTC OSAKA/2408S
-  pol: String
-  pod: String
+  pol: String                    # free text, e.g. NINGBO
+  pod: String                    # free text, e.g. JAKARTA
   connecting: String
   eta: Date
-  exchangeRate: Float            # default rate of exchangeRateCurrency → IDR for the charges
-  exchangeRateCurrency: String   # e.g. USD
 }
 
-# One charge line. revenue.amount = qty × price; cost.amount as entered; amountIdr =
-# amount × exchangeRate (IDR rounded to whole rupiah, other currencies to 2 decimals)
+# One charge line. revenue.amount = qty × price; cost.amount as entered; amountIdr
+# (Estimated Amount IDR) = amount × exchangeRate (IDR rounded to whole rupiah, other
+# currencies to 2 decimals)
 type CostSheetCharge {
   id: String
   index: Int                     # "No" column, from 1
@@ -89,7 +98,7 @@ type CostSheetCharge {
   description: String
   qty: Float
   currency: String               # IDR, USD, ...
-  exchangeRate: Float            # 1 for IDR
+  exchangeRate: Float            # line rate to IDR; 1 for IDR
   price: Float                   # unit price (revenue)
   revenue: CostSheetMoney
   cost: CostSheetMoney
@@ -115,6 +124,7 @@ type CostSheetPaidTo {
 }
 
 type CostSheetTotals {
+  revenueUsd: Float              # revenue of the USD lines, in USD (Total of Revenue Amount)
   revenueIdr: Float
   costIdr: Float
   costUsd: Float                 # cost of the USD lines, in USD
@@ -138,15 +148,18 @@ input CostSheetEximInput {
   volume: String
   mblNo: String
   hblNo: String
-  agentId: String
   agentName: String
   feeder: String
   pol: String
   pod: String
   connecting: String
   eta: Date
-  exchangeRate: Float
-  exchangeRateCurrency: String   # default USD
+}
+
+# Send the block of the cost sheet's type; the other one is ignored
+input CostSheetShipmentDetailInput {
+  trucking: CostSheetTruckingInput
+  exim: CostSheetEximInput
 }
 
 input CostSheetPaidToInput {
@@ -161,7 +174,7 @@ input CostSheetChargeInput {
   description: String
   qty: Float                     # default 1
   currency: String               # default IDR
-  exchangeRate: Float            # default: 1 for IDR, else the exim exchangeRate
+  exchangeRate: Float            # always 1 for IDR; required (> 0) on Submit for other currencies
   price: Float
   costAmount: Float              # cost in the line's currency
   paidTo: CostSheetPaidToInput
@@ -209,11 +222,10 @@ input CostSheetInput {
   jobPlanningId: String
   billingToId: String
   billingToAddress: String
-  invoiceNo: String
   etd: Date
-  trucking: CostSheetTruckingInput
-  exim: CostSheetEximInput
+  shipmentDetail: CostSheetShipmentDetailInput
   charges: [CostSheetChargeInput]
+  invoiceNo: String
   remarks: String
   # true: Save as Draft (required fields not checked); false / omitted: Submit
   isDraft: Boolean
