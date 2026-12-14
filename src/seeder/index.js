@@ -9,6 +9,7 @@ import importAccounts from "./accounts"
 import importMenuPermissions from "./menuPermissions"
 import importEmployee from "./employee"
 import importCategories from "./categories"
+import importCharges from "./charges"
 
 const loadSeeds = async () => {
   try {
@@ -32,6 +33,10 @@ const loadSeeds = async () => {
       console.log('Importing Categories.')
       await importCategories(context)
       console.log('Categories Imported')
+
+      console.log('Importing Charges.')
+      await importCharges(context)
+      console.log('Charges Imported')
 
       console.log("Importing Users.")
       const users = await importUsers(context)
