@@ -22,6 +22,7 @@
     "db:seed:menuPermissions": "babel-node ./src/seeder/index.js menuPermissions",
     "db:seed:employees": "babel-node ./src/seeder/index.js employees",
     "db:seed:categories": "babel-node ./src/seeder/seedCategories.js",
+    "db:seed:charges": "babel-node ./src/seeder/seedCharges.js",
     "import:company": "babel-node ./src/imports/importCompanies.js",
     "import:customer": "babel-node ./src/imports/importMtcCustomers.js",
     "import:postal": "babel-node ./src/imports/importPostal.js"
