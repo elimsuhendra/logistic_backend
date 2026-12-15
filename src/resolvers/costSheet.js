@@ -67,8 +67,7 @@ export function buildCharge(input, index, { type } = {}) {
   const costAmount = num(c.costAmount)
   if (!description && !price && !costAmount) return null
 
-  // trucking lines are always in rupiah
-  const currency = type === 'TRUCKING' ? 'IDR' : code(c.currency) || 'IDR'
+  const currency = code(c.currency) || 'IDR'
   const rate = currency === 'IDR' ? 1 : num(c.exchangeRate)
   const qty = c.qty === undefined || c.qty === null || c.qty === '' ? 1 : num(c.qty)
   const revenueAmount = roundMoney(qty * price, currency)
