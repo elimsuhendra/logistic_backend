@@ -293,7 +293,6 @@ const chargeAsInput = c => ({
 // fields still empty for a Submit
 function missingOnSubmit(doc) {
   const missing = []
-  if (!doc.jobPlanningId) missing.push('Job Planning No.')
   if (!doc.billingToId) missing.push('Billing To')
   if (!doc.etd) missing.push('ETD')
   const detail = doc.shipmentDetail || {}
@@ -301,8 +300,9 @@ function missingOnSubmit(doc) {
     const t = detail.trucking || {}
     if (!t.shipperId) missing.push('Shipper')
     if (!t.consigneeId) missing.push('Consignee')
-    if (!t.meansOfTransport) missing.push('Means of Transport')
-    if (!t.policeNo) missing.push('No Truck')
+    // Means of Transport and No Truck come from the Job Planning (optional): required only with one
+    if (doc.jobPlanningId && !t.meansOfTransport) missing.push('Means of Transport')
+    if (doc.jobPlanningId && !t.policeNo) missing.push('No Truck')
   } else {
     const e = detail.exim || {}
     if (!e.volume) missing.push('Volume / Quantity')
