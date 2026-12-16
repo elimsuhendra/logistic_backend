@@ -89,6 +89,7 @@ export default async () => {
       SalesLog: db.collection("salesLogs"),
       SalesLogDetail: db.collection("salesLogDetails"),
       Vehicle: db.collection("vehicles"),
+      ExchangeRate: db.collection("exchangeRates"),
       MenuPermissions: db.collection("menuPermissions"),
       MenuPermission: db.collection("menuPermissions"),
       Menu: db.collection("menus"),
