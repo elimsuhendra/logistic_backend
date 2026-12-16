@@ -31,6 +31,13 @@ const runIndexing = async () => {
       )
       console.log("Init create index jobOrder done.")
 
+      console.log("Init create index exchangeRate.")
+      await mongo.ExchangeRate.createIndex(
+        { fromCurrency: 1, toCurrency: 1, date: 1 },
+        { name: "exchange-rate-pair-date-unique-index", unique: true }
+      )
+      console.log("Init create index exchangeRate done.")
+
       console.log("Init create index notification.")
       await mongo.Notification.createIndex(
         { recipientId: 1, isRead: 1, createdAt: -1 },
