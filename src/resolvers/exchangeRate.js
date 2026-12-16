@@ -1,7 +1,8 @@
 import requiresAuth, { checkUserAuth, checkPermissions } from 'src/utils/permissions'
 import { ObjectId } from 'mongodb'
 
-const SUPPORTED_PAIR = { fromCurrency: 'USD', toCurrency: 'IDR' }
+const BASE_CURRENCY = 'IDR'
+const CURRENCY_CODE_REGEX = /^[A-Z]{3}$/
 const MAX_RATES = 366
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
 
@@ -14,7 +15,7 @@ const isValidDate = (value) => {
 const normalizeCurrency = (value) => String(value || '').trim().toUpperCase()
 
 const isSupportedPair = (fromCurrency, toCurrency) =>
-  fromCurrency === SUPPORTED_PAIR.fromCurrency && toCurrency === SUPPORTED_PAIR.toCurrency
+  toCurrency === BASE_CURRENCY && fromCurrency !== BASE_CURRENCY && CURRENCY_CODE_REGEX.test(fromCurrency)
 
 const fail = (message) => ({ success: false, message, savedCount: 0 })
 
@@ -55,7 +56,7 @@ export default {
       const fromCurrency = normalizeCurrency(args.fromCurrency)
       const toCurrency = normalizeCurrency(args.toCurrency)
       if (!isSupportedPair(fromCurrency, toCurrency)) {
-        return fail(`Only ${SUPPORTED_PAIR.fromCurrency} to ${SUPPORTED_PAIR.toCurrency} is supported.`)
+        return fail(`Rates must convert a foreign currency code (e.g. USD) to ${BASE_CURRENCY}.`)
       }
 
       const rates = args.rates || []
