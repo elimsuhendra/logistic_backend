@@ -1,0 +1,130 @@
+# Notification: one document per recipient, stored in the notifications collection.
+# Created by the server (utils/notification notify), e.g. when it is an approver's
+# turn, an approval is decided, or a cash request becomes Due / Finish, or by a user
+# on the Notifications page (createNotification, type GENERAL).
+type Notification {
+  id: String!
+  accountId: String
+  recipientId: String      # user who receives the notification
+  creatorId: String        # user whose action caused it / who sent it (null for system jobs)
+  type: NotificationTypeEnum
+  title: String
+  message: String
+  payload: JSON
+  isRead: Boolean
+  readAt: Date
+  createdAt: Date
+  updatedAt: Date
+
+  # relations
+  creator: User
+  recipient: User
+}
+
+enum NotificationTypeEnum {
+  APPROVAL_TURN
+  APPROVAL_APPROVED
+  APPROVAL_REJECTED
+  APPROVAL_REVISION
+  CASH_REQUEST_DUE
+  CASH_REQUEST_FINISHED
+  GENERAL          # created by a user on the Notifications page
+}
+
+# Which of the logged-in user's notifications to list
+enum NotificationScopeEnum {
+  RECEIVED         # recipientId = the user (default)
+  SENT             # creatorId = the user
+  ALL              # received or sent
+}
+
+enum NotificationOrder {
+  createdAt_DESC
+  createdAt_ASC
+}
+
+# Always limited to the logged-in user's notifications: received (recipientId = the
+# user) and / or sent (creatorId = the user), see scope
+input NotificationFilter {
+  scope: NotificationScopeEnum
+  search: String           # title or message
+  recipientId: String
+  type: NotificationTypeEnum
+  type_in: [NotificationTypeEnum]
+  isRead: Boolean
+  createdAt_gte: Date
+  createdAt_lte: Date
+}
+
+# Badge: cached unread notification count of a user (badges collection)
+type Badge {
+  id: String!
+  userId: String
+  unreadNotificationCount: Int
+}
+
+input BadgeFilter {
+  userId: String
+}
+
+type User {
+  badge: Badge
+}
+
+# createNotification: one notification per recipient. updateNotification: the sender
+# (creatorId) may change type, title and message; the recipient may change isRead.
+# recipientIds is only used when creating.
+input NotificationInput {
+  recipientIds: [String]
+  type: NotificationTypeEnum
+  title: String
+  message: String
+  isRead: Boolean
+}
+
+type NotificationResponse {
+  success: Boolean!
+  message: String
+  updatedCount: Int
+  notification: Notification
+  notifications: [Notification]
+}
+
+type Query {
+  allNotifications(
+    filter: NotificationFilter
+    first: Int
+    skip: Int
+    orderBy: NotificationOrder
+  ): [Notification]
+  _allNotificationsMeta(filter: NotificationFilter): ObjectMeta
+  getNotification(id: String!): Notification     # received or sent by the user
+  # the logged-in user's badge (id is accepted for the dashboard but not needed)
+  getBadge(id: String): Badge
+}
+
+type Mutation {
+  createNotification(input: NotificationInput!): NotificationResponse
+  updateNotification(id: String!, input: NotificationInput!): NotificationResponse
+  markNotificationsRead(ids: [String!]!): NotificationResponse
+  markNotificationsUnread(ids: [String!]!): NotificationResponse
+  markAllNotificationsRead: NotificationResponse
+  deleteNotifications(ids: [String!]!): NotificationResponse   # received or sent by the user
+}
+
+type NotificationSubscriptionPayload {
+  mutation: _ModelMutationType!
+  node: Notification
+}
+
+type BadgeSubscriptionPayload {
+  mutation: _ModelMutationType!
+  node: Badge
+  receiverIds: [String]
+}
+
+# Both only send the logged-in user's own notifications (received or sent) / badge
+type Subscription {
+  Notification(filter: SubscriptionFilter): NotificationSubscriptionPayload
+  Badge(filter: SubscriptionFilter, dataFilter: BadgeFilter): BadgeSubscriptionPayload
+}

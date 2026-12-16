@@ -1,0 +1,29 @@
+type ExchangeRate {
+  id: String!
+  date: String!
+  fromCurrency: String!
+  toCurrency: String!
+  rate: Float!
+  createdAt: Date
+  updatedAt: Date
+}
+
+input ExchangeRateInput {
+  date: String!
+  rate: Float!
+}
+
+type ExchangeRateResponse {
+  success: Boolean!
+  message: String
+  savedCount: Int
+  errors: [Error!]
+}
+
+type Query {
+  allExchangeRates(fromCurrency: String!, toCurrency: String!, startDate: String!, endDate: String!): [ExchangeRate]
+}
+
+type Mutation {
+  upsertExchangeRates(fromCurrency: String!, toCurrency: String!, rates: [ExchangeRateInput!]!): ExchangeRateResponse
+}

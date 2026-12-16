@@ -17,6 +17,7 @@ type CashRequest {
   roundingCash: Float
   requestTotal: Float
   returnTotal: Float
+  note: String
   isDraft: Boolean
   statusOperation: statusOperationKasbonEnum
   # current status of the approval process (from the active approvals): null (no
@@ -228,6 +229,7 @@ input CashRequestInput {
   roundingCash: Float
   requestTotal: Float
   returnTotal: Float
+  note: String
   isDraft: Boolean
   statusOperation: StatusOperationEnum
   

@@ -1,4 +1,5 @@
 import { getApprovalStatus, getApprovalUpdatedAt } from 'utils/approval'
+import { notifyCashRequestStatus } from 'utils/notification'
 import requiresAuth, { checkUserAuth, checkPermissions } from 'src/utils/permissions'
 import { ObjectId } from 'mongodb'
 import buildMongoFilters from 'src/utils/buildMongoFilters.js'
@@ -817,10 +818,16 @@ export default {
       // A given statusOperation (e.g. Finish once the settlement is approved) is set as is
       // on the given cash requests (not deleted); updatedAt is kept, as for the Due rule
       if (args.statusOperation) {
+        const changeQuery = { _id: { $in: ids }, deletedAt: null, statusOperation: { $ne: args.statusOperation } }
+        const changing = await mongo.CashRequest.find(changeQuery).toArray()
         const res = await mongo.CashRequest.updateMany(
-          { _id: { $in: ids }, deletedAt: null, statusOperation: { $ne: args.statusOperation } },
+          changeQuery,
           { $set: { statusOperation: args.statusOperation } }
         )
+        // Due 3 Days / Due 5 Days / Finish: notify each cash request's creator
+        for (const cashRequest of changing) {
+          await notifyCashRequestStatus(mongo, cashRequest, args.statusOperation, user._id)
+        }
         const updatedCount =
           (res && (res.modifiedCount !== undefined ? res.modifiedCount : res.result && res.result.nModified)) || 0
         return {
@@ -849,6 +856,7 @@ export default {
             { _id: cashRequest._id },
             { $set: { statusOperation: 'Finish' } }
           )
+          await notifyCashRequestStatus(mongo, cashRequest, 'Finish', user._id)
           updatedCount += 1
           continue
         }
@@ -867,6 +875,7 @@ export default {
           { _id: cashRequest._id },
           { $set: { statusOperation: dueStatus } }
         )
+        await notifyCashRequestStatus(mongo, cashRequest, dueStatus, user._id)
         updatedCount += 1
       }
 

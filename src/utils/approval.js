@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 import _ from 'lodash'
+import { notifyApprovalTurn } from 'utils/notification'
 
 // approvalEnum value of a stored approval status: Cancelled was renamed to
 // Revision (yarn db:migrate:approvalRevision converts the stored documents)
@@ -15,7 +16,7 @@ const reffMatchOf = reffId => {
 async function orderedActiveApprovals(mongo, reffId) {
   const active = await mongo.Approval.find(
     { reffId: reffMatchOf(reffId), deletedAt: null, inactive: { $ne: true } },
-    { projection: { approval: 1, index: 1, createdAt: 1 } }
+    { projection: { approval: 1, index: 1, createdAt: 1, isCurrentTurn: 1 } }
   ).toArray()
   return _.sortBy(active, [
     a => (a.index === undefined || a.index === null ? Number.MAX_SAFE_INTEGER : a.index),
@@ -48,8 +49,10 @@ export async function setNextApproverPending(mongo, approval) {
 // other approval of the record (old / deleted ones included) is set to false. No
 // Pending approval (draft, Revision, all approved) → nobody's turn.
 // updatedAt is not touched (updateStatusOperation reads the Approved approval's updatedAt).
+// With opts.notify, the approver whose turn has just started (not the current turn
+// before) gets an APPROVAL_TURN notification; opts.creatorId is the user who caused it.
 // Returns the current-turn approval, or null.
-export async function refreshCurrentTurn(mongo, reffId) {
+export async function refreshCurrentTurn(mongo, reffId, opts = {}) {
   if (reffId === undefined || reffId === null || reffId === '') return null
   const reffMatch = reffMatchOf(reffId)
   const ordered = await orderedActiveApprovals(mongo, reffId)
@@ -61,6 +64,10 @@ export async function refreshCurrentTurn(mongo, reffId) {
   )
   if (current) {
     await mongo.Approval.updateOne({ _id: current._id }, { $set: { isCurrentTurn: true } })
+    if (opts.notify && current.isCurrentTurn !== true) {
+      const approval = await mongo.Approval.findOne({ _id: current._id })
+      await notifyApprovalTurn(mongo, approval, opts.creatorId)
+    }
   }
   return current
 }

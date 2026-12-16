@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.3.15] - 2026-12-05 - Notifications and Cash Request Note
+
+### Added
+
+- **Notifications**: Added a `notifications` collection (one document per recipient: `accountId`, `recipientId`, `creatorId`, `type`, `title`, `message`, `payload`, `isRead`, `readAt`) and a `badges` collection holding each user's unread notification count. New notifications and badge changes are sent live through the `Notification` and `Badge` subscriptions, and `User.badge` returns the user's badge.
+- **Notification Queries and Mutations**: Added `allNotifications` / `_allNotificationsMeta` (scope Received, Sent or All, filter by type and read status, search in title and message), `getNotification`, `getBadge`, `createNotification` (one notification per chosen recipient), `updateNotification` (the sender may change type, title and message; the recipient may mark it read or unread), `markNotificationsRead`, `markNotificationsUnread`, `markAllNotificationsRead` and `deleteNotifications`.
+- **Approval Request Notification**: When an approval is updated to Pending and it becomes that approver's turn, the approver gets a notification: "<Cash Request / Cash Request Settlement> with No: <reffNo> need approval. You can click this link for more details <link>". The link opens the record's view page in the dashboard.
+- **Approval Decision Notifications**: The record's creator is told when an approval is approved, rejected or sent back for revision. A revision reads "<Cash Request / Cash Request Settlement> with No: <reffNo> has been sent back for revision. check this link for more details: <link>", and the link opens the record's edit page.
+- **Cash Request Status Notifications**: The cash request's creator is told when it becomes Due 3 Days or Due 5 Days, and when it is finished (its settlement is approved), once per status.
+- **Notifications Menu Permission**: The menu permissions seed has a Notifications entry.
+- **Notification Indexes**: `yarn db:index` creates the notification indexes (recipient and read status, recipient, creator, unique dedupe key) and a unique index on the badge's user.
+- **Cash Request Note**: Cash requests have a `note`, which can be saved with `createCashRequest` and `updateCashRequest`.
+
+### Changed
+
+- **Notification Links Need the Dashboard URL**: The links in approval notifications are built from `DASHBOARD_URL`, which must be set to the dashboard's address on every server.
+- **Badge Helper Replaced**: The old `utils/badge.js` is removed; unread counts are kept by the notifications code.
+
+
 ## [1.3.14] - 2026-12-02 - Job Planning Status, Approval Status and Settlement Finish
 
 ### Added

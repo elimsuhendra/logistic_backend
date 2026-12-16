@@ -1,4 +1,5 @@
-import { toApprovalStatus, refreshCurrentTurn, setNextApproverPending } from 'utils/approval'
+import { toApprovalStatus, refreshCurrentTurn, setNextApproverPending, getApprovalStatus } from 'utils/approval'
+import { notifyApprovalDecision } from 'utils/notification'
 import requiresAuth, { checkUserAuth, checkPermissions } from 'src/utils/permissions'
 import { ObjectId } from 'mongodb'
 import buildMongoFilters from 'src/utils/buildMongoFilters.js'
@@ -139,7 +140,7 @@ export default {
           const { isCurrentTurn: ignoredTurn, ...createFields } = input
           const approval = await mongoCreate('Approval', { ...createFields, isCurrentTurn: false }, context)
           if (approval instanceof Error) {
-            for (const reffId of reffIds) await refreshCurrentTurn(mongo, reffId)
+            for (const reffId of reffIds) await refreshCurrentTurn(mongo, reffId, { notify: true, creatorId: user._id })
             return {
               success: false,
               message: approval.message,
@@ -150,7 +151,7 @@ export default {
           approvals.push(approval)
         }
 
-        for (const reffId of reffIds) await refreshCurrentTurn(mongo, reffId)
+        for (const reffId of reffIds) await refreshCurrentTurn(mongo, reffId, { notify: true, creatorId: user._id })
         // return the approvals as saved, with their isCurrentTurn
         const createdId = a => a && (a._id || a.id)
         const createdIds = approvals.map(createdId).filter(Boolean)
@@ -223,12 +224,24 @@ export default {
 
         // the turn moves on when a status changes (e.g. Approve → next approver Pending);
         // refresh the old record too when the approval was moved to another reffId
-        await refreshCurrentTurn(mongo, update.reffId !== undefined ? update.reffId : existing.reffId)
+        await refreshCurrentTurn(mongo, update.reffId !== undefined ? update.reffId : existing.reffId, { notify: true, creatorId: user._id })
         if (update.reffId !== undefined && String(update.reffId) !== String(existing.reffId)) {
-          await refreshCurrentTurn(mongo, existing.reffId)
+          await refreshCurrentTurn(mongo, existing.reffId, { notify: true, creatorId: user._id })
         }
 
         const approval = await mongo.Approval.findOne({ _id: existing._id })
+
+        // tell the record's creator the outcome: Rejected / Revision right away, Approved
+        // only when the whole approval process is Approved (the last approver approved)
+        const newStatus = toApprovalStatus(update.approval)
+        if (approval && newStatus && newStatus !== toApprovalStatus(existing.approval)) {
+          if (newStatus === 'Rejected' || newStatus === 'Revision') {
+            await notifyApprovalDecision(mongo, approval, newStatus, user._id)
+          } else if (newStatus === 'Approved' && (await getApprovalStatus(mongo, approval.reffId)) === 'Approved') {
+            await notifyApprovalDecision(mongo, approval, 'Approved', user._id)
+          }
+        }
+
         return {
           success: true,
           message: "Approval has been updated successfully!",
@@ -250,7 +263,7 @@ export default {
       if (!!currentUser) {
         const reffIds = await reffIdsOfApprovals(mongo, [args.id])
         await mongoDelete('Approval', args, context)
-        for (const reffId of reffIds) await refreshCurrentTurn(mongo, reffId)
+        for (const reffId of reffIds) await refreshCurrentTurn(mongo, reffId, { notify: true, creatorId: user._id })
         return {
           success: true,
           message: "Approval has been deleted successfully!",
@@ -270,7 +283,7 @@ export default {
       if (!!currentUser) {
         const reffIds = await reffIdsOfApprovals(mongo, args.ids)
         await mongoMultiDelete('Approval', args, context)
-        for (const reffId of reffIds) await refreshCurrentTurn(mongo, reffId)
+        for (const reffId of reffIds) await refreshCurrentTurn(mongo, reffId, { notify: true, creatorId: user._id })
         return {
           success: true,
           message: "Approvals have been deleted successfully!",
