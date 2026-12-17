@@ -154,6 +154,8 @@ export default {
         const offset = skip || 0
         const { search, ...restFilter } = filter || {}
         let filters = buildMongoFilters(restFilter) || {}
+        // Job plannings without the inactive field are active
+        if (restFilter.inactive === false) filters.inactive = { $ne: true }
 
         if (search) {
           const regexStr = search.trim()
@@ -185,6 +187,8 @@ export default {
       async (parent, { filter }, { mongo }) => {
         const { search, ...restFilter } = filter || {}
         let filters = buildMongoFilters(restFilter) || {}
+        // Job plannings without the inactive field are active
+        if (restFilter.inactive === false) filters.inactive = { $ne: true }
 
         if (search) {
           const regexStr = search.trim()
