@@ -61,6 +61,9 @@ export default {
     consignee: async ({ consigneeId }, args, { dataloaders }) => {
       return consigneeId ? await dataloaders.get('customerByIdLoader').load(consigneeId) : null
     },
+    shipper: async ({ shipperId }, args, { dataloaders }) => {
+      return shipperId ? await dataloaders.get('customerByIdLoader').load(shipperId) : null
+    },
     destinations: parent => {
       if (!parent || !parent.destinations) return []
       let list = parent.destinations

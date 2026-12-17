@@ -3,6 +3,7 @@ type JobPlanning {
   jobPlanningNo: String
   customerId: String
   consigneeId: String
+  shipperId: String
   qty: Int
   size: Float
   containerSize: Float
@@ -20,6 +21,7 @@ type JobPlanning {
   # relations
   customer: Customer
   consignee: Customer
+  shipper: Customer
 
 }
 
@@ -76,6 +78,7 @@ input JobPlanningFilter {
   jobPlanningNo_regex: String
   customerId: String
   consigneeId: String
+  shipperId: String
   size: String
   containerSize: String
   carType: String
@@ -131,6 +134,7 @@ input JobPlanningInput {
     jobPlanningNo: String
     customerId: String
     consigneeId: String
+    shipperId: String
     qty: Int
     size: String
     containerSize: String
