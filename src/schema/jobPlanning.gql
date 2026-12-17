@@ -4,6 +4,7 @@ type JobPlanning {
   customerId: String
   consigneeId: String
   shipperId: String
+  inactive: Boolean
   qty: Int
   size: Float
   containerSize: Float
@@ -79,6 +80,7 @@ input JobPlanningFilter {
   customerId: String
   consigneeId: String
   shipperId: String
+  inactive: Boolean
   size: String
   containerSize: String
   carType: String
@@ -135,6 +137,7 @@ input JobPlanningInput {
     customerId: String
     consigneeId: String
     shipperId: String
+    inactive: Boolean
     qty: Int
     size: String
     containerSize: String
