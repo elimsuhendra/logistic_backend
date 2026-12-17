@@ -249,8 +249,8 @@ export default {
         if (!existing) {
           return { success: false, message: "Job planning not found." }
         }
-        // Only Draft job plannings (or legacy ones without a status) can be edited
-        if (existing.statusOperation && existing.statusOperation !== 'Draft') {
+        // Only Draft job plannings (or legacy ones without a status) can be edited, except by a SuperAdmin
+        if (currentUser.role !== 'SuperAdmin' && existing.statusOperation && existing.statusOperation !== 'Draft') {
           return {
             success: false,
             message: `Job planning with status ${existing.statusOperation} cannot be edited. Only Draft can be edited.`,
