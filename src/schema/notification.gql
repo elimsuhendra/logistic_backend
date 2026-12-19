@@ -48,6 +48,7 @@ enum NotificationOrder {
 input NotificationFilter {
   scope: NotificationScopeEnum
   search: String           # title or message
+  accountId: String        # only notifications of this account
   recipientId: String
   type: NotificationTypeEnum
   type_in: [NotificationTypeEnum]

@@ -22,6 +22,8 @@ function notificationQuery(user, filter = {}) {
   else if (filter.scope === 'ALL') and.push(ownAccess(user))
   else and.push({ recipientId: me })
 
+  // an accountId that is not an ObjectId matches nothing instead of every account
+  if (filter.accountId) and.push({ accountId: toObjectId(filter.accountId) || filter.accountId })
   if (filter.recipientId && toObjectId(filter.recipientId)) and.push({ recipientId: toObjectId(filter.recipientId) })
   if (filter.type) and.push({ type: filter.type })
   if (filter.type_in && filter.type_in.length > 0) and.push({ type: { $in: filter.type_in } })
