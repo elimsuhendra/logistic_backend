@@ -72,6 +72,13 @@ export async function refreshCurrentTurn(mongo, reffId, opts = {}) {
   return current
 }
 
+// Whether the user is one of the record's active approvers
+export async function isApproverOf(mongo, reffId, userId) {
+  if (!reffId || !userId) return false
+  const approval = await mongo.Approval.findOne({ reffId: reffMatchOf(reffId), userId: reffMatchOf(userId), deletedAt: null, inactive: { $ne: true } })
+  return Boolean(approval)
+}
+
 // Current status of a record's approval process, from its active approvals (reffId,
 // not deleted, inactive null / false) in approval order:
 //   no approvals / all blank (draft)                  → null
