@@ -506,9 +506,11 @@ export default {
       const existing = isObjectId(id) ? await mongo.CostSheet.findOne({ _id: ObjectId(String(id)), deletedAt: null }) : null
       if (!existing) return { success: false, message: 'Cost sheet not found.' }
 
-      // submitted and in approval / decided: only Invoice No. and Remarks can change
+      // submitted and in approval / decided: only Invoice No. and Remarks can change.
+      // An input with just those two (the view page's "Update Invoice") changes nothing else either
+      const billingOnly = Object.keys(input).every(key => ['invoiceNo', 'remarks'].includes(key))
       let doc
-      if (await isLocked(mongo, existing)) {
+      if (billingOnly || (await isLocked(mongo, existing))) {
         doc = {
           invoiceNo: input.invoiceNo !== undefined ? nullable(text(input.invoiceNo)) : existing.invoiceNo || null,
           remarks: input.remarks !== undefined ? nullable(text(input.remarks)) : existing.remarks || null,
