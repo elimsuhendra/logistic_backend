@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.3.16] - 2026-12-19 - Cost Sheets, Exchange Rates and Job Planning Active Status
+
+### Added
+
+- **Cost Sheets**: Added a `costSheets` collection and API for Trucking and EXIM cost sheets. The number `[initial]/CS-[TYPE]/[YYMM]/[0001]` is assigned on first save and never changes. Charge lines have quantity, currency, exchange rate, price, revenue and cost amounts, IDR amounts and Paid To, and the totals are recalculated on save. Added `previewCostSheetNo`. Required fields are checked on Submit only, and approval notifications link to the cost sheet.
+- **Exchange Rates**: Added `allExchangeRates` and `upsertExchangeRates` for daily rates from any foreign currency to IDR, stored in an `exchangeRates` collection. Only Finance and SuperAdmin can save rates.
+- **Charge Seeder**: `yarn db:seed:charges` (also part of `yarn db:seed`) adds the charge items (Forwarding, Clearance, Trucking/Trailer and Paket) to Categories.
+- **Job Planning Shipper**: Job plannings have an optional shipper (`shipperId`, `shipper`).
+- **Job Planning Active Status**: Job plannings have an `inactive` field and can be filtered by it. A job planning without the field counts as active.
+
+### Changed
+
+- **Cost Sheet Lock**: A submitted cost sheet that is Pending, Approved or Rejected only accepts Invoice No. and Remarks, and cannot be deleted.
+- **Invoice Updates Need an Approver**: Only an approver of the cost sheet can update Invoice No. and Remarks once it is locked, or with an update holding only those two fields.
+- **Job Planning No. Is Optional on Cost Sheets**: Submit no longer requires it.
+- **SuperAdmin Job Planning Editing**: SuperAdmin can update a job planning in any status. Other roles can still update Draft only.
+- **Notifications by Account**: The notification filter accepts `accountId`, to list one account's notifications.
+
+### Upgrade Notes
+
+- Run `yarn db:index` for the cost sheet and exchange rate indexes, and `yarn db:seed:charges` for the charge items.
+- Cost sheets saved with the earlier layout can be moved with `yarn db:migrate:costSheetShipmentDetail`.
+
+
 ## [1.3.15] - 2026-12-05 - Notifications and Cash Request Note
 
 ### Added
