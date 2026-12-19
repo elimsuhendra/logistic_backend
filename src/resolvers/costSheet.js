@@ -1,6 +1,6 @@
 // CostSheet: cost sheet of a job, Trucking or EXIM (costSheets collection). See
 // schema/costSheet.gql.
-import { getApprovalStatus, getApprovalUpdatedAt } from 'utils/approval'
+import { getApprovalStatus, getApprovalUpdatedAt, isApproverOf } from 'utils/approval'
 import requiresAuth, { checkUserAuth, checkPermissions } from 'src/utils/permissions'
 import { ObjectId, Decimal128 } from 'mongodb'
 import moment from 'moment'
@@ -511,6 +511,9 @@ export default {
       const billingOnly = Object.keys(input).every(key => ['invoiceNo', 'remarks'].includes(key))
       let doc
       if (billingOnly || (await isLocked(mongo, existing))) {
+        if (!(await isApproverOf(mongo, existing._id, currentUser._id))) {
+          return { success: false, message: 'Only an approver of this cost sheet can update the invoice.' }
+        }
         doc = {
           invoiceNo: input.invoiceNo !== undefined ? nullable(text(input.invoiceNo)) : existing.invoiceNo || null,
           remarks: input.remarks !== undefined ? nullable(text(input.remarks)) : existing.remarks || null,
